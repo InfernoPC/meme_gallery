@@ -1,0 +1,246 @@
+from PyQt6.QtCore import QObject, pyqtSlot
+import json
+CONFIG_FILE = "config.json"
+
+class Bridge(QObject):
+    @pyqtSlot(str, str)
+    def downloadLineSticker(self, url, target_folder):
+        from util.stickerdownloader import StickerDownloader
+        from PyQt6.QtCore import QThread
+        self.thread = QThread()
+        self.worker = StickerDownloader(url, target_folder)
+        self.worker.moveToThread(self.thread)
+        self.thread.started.connect(self.worker.run)
+        self.worker.progress.connect(self.showHint)
+        self.worker.finished.connect(self._on_download_finished)
+        self.worker.finished.connect(self.thread.quit)
+        self.worker.finished.connect(self.worker.deleteLater)
+        self.thread.finished.connect(self.thread.deleteLater)
+        self.thread.start()
+
+    def _on_download_finished(self, save_dir):
+        self.reload_func(save_dir)
+
+    @pyqtSlot(str)
+    def pasteImageFromClipboard(self, target_folder):
+        import os, datetime
+        from PyQt6.QtGui import QGuiApplication
+        from PIL import Image
+        from io import BytesIO
+        clipboard = QGuiApplication.clipboard()
+        mime = clipboard.mimeData()
+        if mime.hasImage():
+            qtimg = clipboard.image()
+            if qtimg.isNull():
+                self.showHint('[Paste Image Error] 剪貼簿圖片為空', 'error')
+                return
+            buffer = BytesIO()
+            pil_img = Image.fromqimage(qtimg)
+            ts = datetime.datetime.now().strftime('%Y%m%d_%H%M%S')
+            fname = f'paste_{ts}.png'
+            out_path = os.path.join(target_folder, fname)
+            pil_img.save(out_path)
+            self.reload_func(target_folder)
+            self.showHint(f'[Paste Image] 已儲存 {out_path}', 'info')
+        elif mime.hasUrls():
+            for url in mime.urls():
+                local_path = url.toLocalFile()
+                if os.path.isfile(local_path):
+                    ext = os.path.splitext(local_path)[1].lower()
+                    if ext in ['.png', '.jpg', '.jpeg', '.gif', '.bmp', '.webp']:
+                        ts = datetime.datetime.now().strftime('%Y%m%d_%H%M%S')
+                        fname = f'paste_{ts}{ext}'
+                        out_path = os.path.join(target_folder, fname)
+                        with open(local_path, 'rb') as src, open(out_path, 'wb') as dst:
+                            dst.write(src.read())
+                        self.reload_func(target_folder)
+                        self.showHint(f'[Paste Image] 已儲存 {out_path}', 'info')
+                        return
+            self.showHint('[Paste Image Error] 剪貼簿沒有圖片檔案', 'error')
+        else:
+            self.showHint('[Paste Image Error] 剪貼簿沒有圖片', 'error')
+
+    @pyqtSlot(str, str)
+    def saveClipboardImage(self, target_folder, base64data):
+        import os, base64, re, datetime
+        from PIL import Image
+        from io import BytesIO
+        m = re.match(r'data:(image/\w+);base64,(.+)', base64data)
+        if not m:
+            self.showHint('[Paste Image Error] 格式錯誤', 'error')
+            return
+        mime, b64 = m.groups()
+        ext = {
+            'image/png': '.png',
+            'image/jpeg': '.jpg',
+            'image/gif': '.gif',
+            'image/webp': '.webp',
+        }.get(mime, '.png')
+        try:
+            imgdata = base64.b64decode(b64)
+            ts = datetime.datetime.now().strftime('%Y%m%d_%H%M%S')
+            fname = f'paste_{ts}{ext}'
+            out_path = os.path.join(target_folder, fname)
+            if ext == '.gif':
+                with open(out_path, 'wb') as f:
+                    f.write(imgdata)
+            else:
+                img = Image.open(BytesIO(imgdata))
+                img.save(out_path)
+            self.reload_func(target_folder)
+            self.showHint(f'[Paste Image] 已儲存 {out_path}', 'info')
+        except Exception as e:
+            self.showHint(f'[Paste Image Error] {e}', 'error')
+
+    @pyqtSlot(str, str)
+    def moveFile(self, src_path, target_folder):
+        import shutil, os
+        src_path = os.path.abspath(src_path)
+        target_folder = os.path.abspath(target_folder)
+        if not os.path.isfile(src_path) or not os.path.isdir(target_folder):
+            self.showHint(f"[Move File Error] 檔案或目標資料夾不存在: {src_path} -> {target_folder}", 'error')
+            return
+        fname = os.path.basename(src_path)
+        dst_path = os.path.join(target_folder, fname)
+        if os.path.exists(dst_path):
+            self.showHint(f"[Move File Error] 目標已存在: {dst_path}", 'error')
+            return
+        try:
+            shutil.move(src_path, dst_path)
+            self.reload_func(os.path.dirname(src_path))
+        except Exception as e:
+            self.showHint(f"[Move File Error] {e}", 'error')
+
+    @pyqtSlot(str, str)
+    def moveFolder(self, src_path, target_folder):
+        import shutil, os
+        src_path = os.path.abspath(src_path)
+        target_folder = os.path.abspath(target_folder)
+        if not os.path.isdir(src_path) or not os.path.isdir(target_folder):
+            self.showHint(f"[Move Folder Error] 資料夾不存在: {src_path} -> {target_folder}", 'error')
+            return
+        if src_path == target_folder or target_folder.startswith(src_path + os.sep):
+            self.showHint("[Move Folder Error] 不能移動到自己或子資料夾", 'error')
+            return
+        fname = os.path.basename(src_path)
+        dst_path = os.path.join(target_folder, fname)
+        if os.path.exists(dst_path):
+            self.showHint(f"[Move Folder Error] 目標已存在: {dst_path}", 'error')
+            return
+        try:
+            shutil.move(src_path, dst_path)
+            self.reload_func(os.path.dirname(src_path))
+        except Exception as e:
+            self.showHint(f"[Move Folder Error] {e}", 'error')
+
+    @pyqtSlot(str, str)
+    def createFolder(self, cur_path, folder_name):
+        import os
+        if not cur_path:
+            cur_path = os.path.join(os.path.dirname(__file__), 'img')
+        abs_path = os.path.abspath(cur_path)
+        new_folder = os.path.join(abs_path, folder_name)
+        if os.path.exists(new_folder):
+            return
+        try:
+            os.makedirs(new_folder)
+            self.reload_func(abs_path)
+        except Exception as e:
+            self.showHint(f"[Create Folder Error] {e}", 'error')
+
+    @pyqtSlot(str)
+    def deleteFolder(self, folder_path):
+        import shutil
+        folder_path = os.path.abspath(folder_path)
+        try:
+            shutil.rmtree(folder_path)
+            self.reload_func(os.path.dirname(folder_path))
+        except Exception as e:
+            self.showHint(f"[Delete Folder Error] {e}", 'error')
+
+    @pyqtSlot(str)
+    def deleteFile(self, file_path):
+        import os
+        file_path = os.path.abspath(file_path)
+        try:
+            os.remove(file_path)
+            self.reload_func(os.path.dirname(file_path))
+        except Exception as e:
+            self.showHint(f"[Delete File Error] {e}", 'error')
+
+    @pyqtSlot(str, str)
+    def renameFolder(self, old_path, new_name):
+        import shutil
+        old_path = os.path.abspath(old_path)
+        new_path = os.path.join(os.path.dirname(old_path), new_name)
+        if os.path.exists(new_path):
+            return
+        try:
+            shutil.move(old_path, new_path)
+            self.reload_func(os.path.dirname(new_path))
+        except Exception as e:
+            self.showHint(f"[Rename Folder Error] {e}", 'error')
+
+    @pyqtSlot(str, str)
+    def renameFile(self, old_path, new_name):
+        import shutil
+        old_path = os.path.abspath(old_path)
+        new_path = os.path.join(os.path.dirname(old_path), new_name)
+        if os.path.exists(new_path):
+            return
+        try:
+            shutil.move(old_path, new_name)
+            self.reload_func(os.path.dirname(new_path))
+        except Exception as e:
+            self.showHint(f"[Rename File Error] {e}", 'error')
+
+    @pyqtSlot(str, str)
+    def saveConfig(self, key, value):
+        self.config[key] = value
+        with open(CONFIG_FILE, "w", encoding="utf-8") as f:
+            json.dump(self.config, f, ensure_ascii=False, indent=2)
+
+    @pyqtSlot(str, result=str)
+    def loadConfig(self, key):
+        return self.config.get(key, "")
+
+    def __init__(self, reload_func, view):
+        super().__init__()
+        self.reload_func = reload_func
+        self.view = view
+        self.view.page().loadFinished.connect(self._on_load_finished)
+        self._pending_hints = []
+        import os
+        if os.path.exists(CONFIG_FILE):
+            with open(CONFIG_FILE, "r", encoding="utf-8") as f:
+                self.config = json.load(f)
+        else:
+            self.config = {}
+
+    def _on_load_finished(self, ok):
+        if ok:
+            for msg, hint_type, timeout in self._pending_hints:
+                js = f"showHint({msg!r}, {hint_type!r}, {timeout});"
+                self.view.page().runJavaScript(js)
+            self._pending_hints.clear()
+
+    def showHint(self, msg, hint_type='info', timeout=2000):
+        if not self.view or not self.view.page():
+            return
+        if not self.view.page().url().isValid():
+            self._pending_hints.append((msg, hint_type, timeout))
+        else:
+            js = f"showHint({msg!r}, {hint_type!r}, {timeout});"
+            self.view.page().runJavaScript(js)
+
+    @pyqtSlot(str)
+    def copyApngFile(self, img_path):
+        from PyQt6.QtCore import QMimeData, QUrl
+        from PyQt6.QtGui import QGuiApplication
+        mime = QMimeData()
+        mime.setUrls([QUrl.fromLocalFile(img_path)])
+        QGuiApplication.clipboard().setMimeData(mime)
+
+    @pyqtSlot(str)
+    def openFolder(self, folder_path):
+        self.reload_func(folder_path)
