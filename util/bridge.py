@@ -150,7 +150,7 @@ class Bridge(QObject):
 
     @pyqtSlot(str)
     def deleteFolder(self, folder_path):
-        import shutil
+        import shutil, os
         folder_path = os.path.abspath(folder_path)
         try:
             shutil.rmtree(folder_path)
@@ -170,7 +170,7 @@ class Bridge(QObject):
 
     @pyqtSlot(str, str)
     def renameFolder(self, old_path, new_name):
-        import shutil
+        import shutil, os
         old_path = os.path.abspath(old_path)
         new_path = os.path.join(os.path.dirname(old_path), new_name)
         if os.path.exists(new_path):
@@ -183,13 +183,13 @@ class Bridge(QObject):
 
     @pyqtSlot(str, str)
     def renameFile(self, old_path, new_name):
-        import shutil
+        import shutil, os
         old_path = os.path.abspath(old_path)
         new_path = os.path.join(os.path.dirname(old_path), new_name)
         if os.path.exists(new_path):
             return
         try:
-            shutil.move(old_path, new_name)
+            shutil.move(old_path, new_path)
             self.reload_func(os.path.dirname(new_path))
         except Exception as e:
             self.showHint(f"[Rename File Error] {e}", 'error')
