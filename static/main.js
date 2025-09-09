@@ -197,23 +197,21 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
             const oldPath = box.getAttribute('data-folder');
             const oldName = oldPath.split(/[/\\]/).pop();
             createContextMenu([{
-                    label: '刪除資料夾',
-                    action: function () {
-                        if (confirm('確定要刪除此資料夾及其所有內容嗎？')) {
-                            bridge.deleteFolder(oldPath);
-                        }
-                    }
-                },
-                {
-                    label: '變更名稱',
-                    action: function () {
-                        const input = prompt('變更資料夾名稱：', oldName);
-                        if (input && input !== oldName) {
-                            bridge.renameFolder(oldPath, input);
-                        }
+                label: '變更名稱',
+                action: function () {
+                    const input = prompt('變更資料夾名稱：', oldName);
+                    if (input && input !== oldName) {
+                        bridge.renameFolder(oldPath, input);
                     }
                 }
-            ], e.clientX, e.clientY);
+            }, {
+                label: '刪除資料夾',
+                action: function () {
+                    if (confirm('確定要刪除此資料夾及其所有內容嗎？')) {
+                        bridge.deleteFolder(oldPath);
+                    }
+                }
+            }], e.clientX, e.clientY);
         });
     });
     // 點擊 breadcrumb 跳資料夾
@@ -321,7 +319,7 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
             const themeClass = li.dataset.value;
 
             // 移除舊的 theme class
-            document.body.className = ""; 
+            document.body.className = "";
 
             // 如果不是預設，就套用新主題
             if (themeClass) {
