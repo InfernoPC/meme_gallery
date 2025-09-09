@@ -222,6 +222,19 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
             e.preventDefault();
             bridge.openFolder(el.getAttribute('data-folder'));
         });
+        // 支援拖曳圖片到 breadcrumb
+        el.addEventListener('dragover', function (e) {
+            e.preventDefault();
+        });
+        el.addEventListener('drop', function (e) {
+            e.preventDefault();
+            const srcType = e.dataTransfer.getData('type');
+            const srcPath = e.dataTransfer.getData('path');
+            const targetPath = el.getAttribute('data-folder');
+            if (srcType === 'file' && srcPath && targetPath) {
+                bridge.moveFile(srcPath, targetPath);
+            }
+        });
     });
 
     // 搜尋功能
