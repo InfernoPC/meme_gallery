@@ -55,7 +55,7 @@ class StickerDownloader(QObject):
 
       # ====== 下載 ======
       total = len(img_urls)
-      for i, img_url in enumerate(sorted(img_urls), 1):
+      for i, img_url in enumerate(img_urls, 1):
         ext = os.path.splitext(urlparse(img_url).path)[1] or '.png'
         fname = f'line_sticker_{i:02d}{ext}'
         out_path = os.path.join(save_dir, fname)
@@ -67,6 +67,15 @@ class StickerDownloader(QObject):
           self.progress.emit(f'[Line 貼圖] {safe_title} 下載中... {i}/{total}', 'info', 800)
         except Exception as e:
           self.progress.emit(f'[Line 貼圖] 下載失敗: {img_url} {e}', 'error', 2000)
+
+      # 存 img_urls 成 .lnk 檔案
+      lnk_path = os.path.join(save_dir, f'{safe_title}.lnk')
+      try:
+        with open(lnk_path, 'w', encoding='utf-8') as f:
+          for url in img_urls:
+            f.write(url + '\n')
+      except Exception as e:
+        self.progress.emit(f'[Line 貼圖] .lnk 檔案儲存失敗: {e}', 'error', 2000)
 
       self.progress.emit(f'[Line 貼圖] {safe_title} 下載完成，共 {total} 張', 'info', 3000)
       self.finished.emit(save_dir)
