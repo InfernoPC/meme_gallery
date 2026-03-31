@@ -4,11 +4,13 @@ from PyQt6.QtCore import QUrl
 from PyQt6.QtGui import QIcon
 from PyQt6.QtWebEngineWidgets import QWebEngineView
 from PyQt6.QtWebChannel import QWebChannel
-import sys, os
+import sys, os, json
 import pathlib
 sys.path.append(os.path.dirname(__file__))
 
 from util.bridge import Bridge
+
+EXTS = ('.png', '.apng', '.gif', '.jpg', '.jpeg', '.webp')
 
 def main():
   app = QApplication(sys.argv)
@@ -28,6 +30,80 @@ def main():
   view.setWindowTitle("Meme Gallery")
   view.setWindowIcon(QIcon('favicon.ico'))
 
+  # 快取模板（只讀一次）
+  template_path = pathlib.Path(__file__).parent / 'static' / 'template.html'
+  with open(template_path, encoding='utf-8') as f:
+    html_tpl = f.read()
+
+  first_load = True
+
+  def build_folder_tags():
+    folder_tags = ''
+    # 非最上層才顯示 ..
+    if os.path.normpath(cur_dir) != os.path.normpath(base_img_dir):
+      parent_path = os.path.dirname(cur_dir)
+      folder_tags += f'''
+        <div class="folderbox" data-folder="{parent_path}" data-up="1">
+          <div class="foldericon">⬆️</div>
+          <div class="foldername">回上層</div>
+        </div>'''
+
+    items = os.listdir(cur_dir)
+    folders = [f for f in items if os.path.isdir(os.path.join(cur_dir, f))]
+    for folder in folders:
+      folder_path = os.path.abspath(os.path.join(cur_dir, folder))
+      try:
+        sub_items = os.listdir(folder_path)
+      except Exception:
+        sub_items = []
+      sub_imgs = [f for f in sub_items if f.lower().endswith(EXTS)]
+
+      if sub_imgs:
+        first_img = os.path.join(folder_path, sub_imgs[0])
+        first_img_url = QUrl.fromLocalFile(first_img).toString()
+        folder_icon_html = f'''
+          <div class="foldericon">
+            📁
+            <img src="{first_img_url}" class="folderthumb" loading="lazy" />
+          </div>'''
+      else:
+        folder_icon_html = '<div class="foldericon">📁</div>'
+
+      folder_tags += f'''
+        <div class="folderbox" data-folder="{folder_path}" draggable="true">
+          {folder_icon_html}
+          <div class="foldername">{folder}</div>
+        </div>'''
+    return folder_tags
+
+  def build_img_tags():
+    items = os.listdir(cur_dir)
+    img_files = [f for f in items if f.lower().endswith(EXTS)]
+
+    img_tags = ''
+    for fname in img_files:
+      fpath = os.path.abspath(os.path.join(cur_dir, fname))
+      furl = QUrl.fromLocalFile(fpath).toString()
+      ext = os.path.splitext(fname)[1].lower()
+      loop_attr = ' loop' if ext in ['.gif', '.apng'] else ''
+      img_tags += f'<div class="imgbox"><img src="{furl}" data-path="{fpath}" alt="{fname}"{loop_attr} loading="lazy" draggable="true" /><div class="imgname">{fname}</div></div>'
+    return img_tags
+
+  def build_breadcrumb():
+    rel_parts = []
+    cur = cur_dir
+    while True:
+      if os.path.normpath(cur) == os.path.normpath(base_img_dir):
+        rel_parts.append(('img', base_img_dir))
+        break
+      rel_parts.append((os.path.basename(cur), cur))
+      cur = os.path.dirname(cur)
+    rel_parts = rel_parts[::-1]
+    breadcrumb = []
+    for name, abspath in rel_parts:
+      breadcrumb.append(f'<a href="#" class="breadcrumb" data-folder="{abspath}">{name}</a>')
+    return ' / '.join(breadcrumb)
+
   def reload_dir(target_dir):
     nonlocal cur_dir
     if target_dir == '..':
@@ -43,90 +119,33 @@ def main():
     show_dir()
 
   def show_dir():
-    # 支援 png, apng, gif, jpg
-    exts = ('.png', '.apng', '.gif', '.jpg', '.jpeg')
-    items = os.listdir(cur_dir)
-    folders = [f for f in items if os.path.isdir(os.path.join(cur_dir, f))]
-    img_files = [f for f in items if f.lower().endswith(exts)]
-
-
-    folder_tags = ''
-    # 非最上層才顯示 ..
-    if os.path.normpath(cur_dir) != os.path.normpath(base_img_dir):
-      parent_path = os.path.dirname(cur_dir)
-      folder_tags += f'''
-        <div class="folderbox" data-folder="{parent_path}" data-up="1">
-          <div class="foldericon">⬆️</div>
-          <div class="foldername">回上層</div>
-        </div>'''
-    for folder in folders:
-      folder_path = os.path.abspath(os.path.join(cur_dir, folder))
-      
-      try:
-        sub_items = os.listdir(folder_path)
-      except Exception:
-        sub_items = []
-      sub_imgs = [f for f in sub_items if f.lower().endswith(exts)]
-      
-      if sub_imgs:
-        first_img = os.path.join(folder_path, sub_imgs[0])
-        first_img_url = QUrl.fromLocalFile(first_img).toString()
-        folder_icon_html = f'''
-          <div class="foldericon">
-            📁
-            <img src="{first_img_url}" class="folderthumb" />
-          </div>'''
-      else:
-        folder_icon_html = '<div class="foldericon">📁</div>'
-
-      folder_tags += f'''
-        <div class="folderbox" data-folder="{folder_path}">
-          {folder_icon_html}
-          <div class="foldername">{folder}</div>
-        </div>'''
-
-    img_tags = ''
-    for fname in img_files:
-      fpath = os.path.abspath(os.path.join(cur_dir, fname))
-      furl = QUrl.fromLocalFile(fpath).toString()
-      ext = os.path.splitext(fname)[1].lower()
-      # 針對 gif/apng 加上 loop 屬性（雖然大多數瀏覽器會自動循環）
-      loop_attr = ' loop' if ext in ['.gif', '.apng'] else ''
-      img_tags += f'<div class="imgbox"><img src="{furl}" data-path="{fpath}" alt="{fname}"{loop_attr} /><div class="imgname">{fname}</div></div>'
-
-
-    # 產生可點擊 breadcrumb
-    rel_parts = []
-    cur = cur_dir
-    while True:
-      if os.path.normpath(cur) == os.path.normpath(base_img_dir):
-        rel_parts.append(('img', base_img_dir))
-        break
-      rel_parts.append((os.path.basename(cur), cur))
-      cur = os.path.dirname(cur)
-    rel_parts = rel_parts[::-1]
-    breadcrumb = []
-    for name, abspath in rel_parts:
-      breadcrumb.append(f'<a href="#" class="breadcrumb" data-folder="{abspath}">{name}</a>')
-    rel_path = ' / '.join(breadcrumb)
-
+    nonlocal first_load
+    folder_tags = build_folder_tags()
+    img_tags = build_img_tags()
+    breadcrumb = build_breadcrumb()
     default_theme = bridge.loadConfig('theme')
-    
-    # 產生 rel_path_html 與 cur_dir 給模板
-    rel_path_html = rel_path
-    # 讀取外部 HTML template
-    template_path = pathlib.Path(__file__).parent / 'static' / 'template.html'
-    with open(template_path, encoding='utf-8') as f:
-      html_tpl = f.read()
-    html = html_tpl.replace('{{folder_tags}}', folder_tags) \
-      .replace('{{img_tags}}', img_tags) \
-      .replace('{{rel_path}}', rel_path_html) \
-      .replace('{{cur_dir}}', cur_dir) \
-      .replace('{{default_theme}}', default_theme)
-    # baseUrl 設為專案根目錄，確保 static/ 可正確載入
-    project_root = pathlib.Path(__file__).parent
-    base_url = QUrl.fromLocalFile(str(project_root) + os.sep)
-    view.setHtml(html, baseUrl=base_url)
+
+    if first_load:
+      first_load = False
+      html = html_tpl.replace('{{folder_tags}}', folder_tags) \
+        .replace('{{img_tags}}', img_tags) \
+        .replace('{{rel_path}}', breadcrumb) \
+        .replace('{{cur_dir}}', cur_dir) \
+        .replace('{{default_theme}}', default_theme)
+      project_root = pathlib.Path(__file__).parent
+      base_url = QUrl.fromLocalFile(str(project_root) + os.sep)
+      view.setHtml(html, baseUrl=base_url)
+    else:
+      # 局部更新：只替換內容，不重建整個頁面
+      wrap_content = folder_tags + img_tags
+      js = (
+        f"document.getElementById('wrap').innerHTML = {json.dumps(wrap_content)};"
+        f"document.querySelector('.path').innerHTML = {json.dumps(breadcrumb)};"
+        f"document.querySelector('.path').setAttribute('data-curr-dir', {json.dumps(cur_dir)});"
+        # 切換資料夾時清空搜尋
+        f"var si = document.getElementById('searchInput'); if (si) si.value = '';"
+      )
+      view.page().runJavaScript(js)
 
   channel = QWebChannel(view.page())
   bridge = Bridge(reload_dir, view)

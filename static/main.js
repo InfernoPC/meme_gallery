@@ -30,16 +30,26 @@ window.showHint = function (msg, type = 'info', timeout = 2000) {
 // 初始化 WebChannel
 new QWebChannel(qt.webChannelTransport, function (channel) {
     const bridge = channel.objects.bridge;
-    const hint = document.getElementById('hint');
-    // 建立資料夾功能
-    const btnNewFolder = document.getElementById('btnNewFolder');
+    const wrap = document.getElementById('wrap');
+    const navbox = document.getElementById('navbox');
+
+    // === 工具函式 ===
+
+    function getCurrentDir() {
+        const pathSpan = document.querySelector('.path');
+        return pathSpan ? (pathSpan.getAttribute('data-curr-dir') || '') : '';
+    }
+
+    // === 工具列按鈕（固定元素，直接綁定） ===
+
     const btnReloadAll = document.getElementById('btnReloadAll');
     if (btnReloadAll) {
         btnReloadAll.addEventListener('click', function () {
-            // 取得 img 目錄絕對路徑（由 Python 端判斷）
             bridge.openFolder('img');
         });
     }
+
+    const btnNewFolder = document.getElementById('btnNewFolder');
     if (btnNewFolder) {
         btnNewFolder.addEventListener('click', function () {
             let folderName = prompt('請輸入新資料夾名稱：');
@@ -50,50 +60,34 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
                 alert('資料夾名稱不能包含以下字元：\\ / : * ? " < > |，且不能為空白');
                 return;
             }
-            // 取得目前資料夾路徑，並去除每個路徑段的空白
-            let curPath = '';
-            const pathSpan = document.querySelector('.path');
-            if (pathSpan) {
-                curPath = pathSpan.textContent || '';
-                // 將每個路徑段 trim
-                curPath = curPath.split(/[/\\]/).map(s => s.trim()).filter(Boolean).join('\\');
-            }
-            bridge.createFolder(curPath, folderName);
+            bridge.createFolder(getCurrentDir(), folderName);
         });
     }
-    // 下載 Line 貼圖功能
+
     const btnDownloadLineSticker = document.getElementById('btnDownloadLineSticker');
     if (btnDownloadLineSticker) {
         btnDownloadLineSticker.addEventListener('click', function () {
             const url = prompt('請輸入 Line 貼圖網址：\n例如 https://store.line.me/stickershop/product/18301599/zh-Hant');
             if (!url) return;
-            const curDir = getCurrentDir();
-            bridge.downloadLineSticker(url, curDir);
+            bridge.downloadLineSticker(url, getCurrentDir());
         });
     }
-    // 貼上圖片功能（由 PyQt 端處理剪貼簿）
-    function getCurrentDir() {
-        let curDir = '';
-        const pathSpan = document.querySelector('.path');
-        if (pathSpan) {
-            curDir = pathSpan.getAttribute('data-curr-dir') || '';
-        }
-        return curDir;
-    }
-    // 按鈕貼上
+
     const btnPasteImage = document.getElementById('btnPasteImage');
     if (btnPasteImage) {
         btnPasteImage.addEventListener('click', function () {
             bridge.pasteImageFromClipboard(getCurrentDir());
         });
     }
+
     // Ctrl+V 支援
     document.addEventListener('paste', function (e) {
         bridge.pasteImageFromClipboard(getCurrentDir());
         e.preventDefault();
     });
 
-    // 建立右鍵選單
+    // === 右鍵選單 ===
+
     function createContextMenu(items, x, y) {
         // 先移除現有 context-menu
         document.querySelectorAll('.context-menu').forEach(menu => menu.remove());
@@ -105,7 +99,7 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
             btn.textContent = item.label;
             btn.onclick = function () {
                 item.action();
-                document.body.removeChild(menu);
+                menu.remove();
             };
             menu.appendChild(btn);
         });
@@ -115,31 +109,44 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
         // 點擊其他地方關閉
         setTimeout(() => {
             document.addEventListener('click', function handler() {
-                if (menu.parentNode) menu.parentNode.removeChild(menu);
+                if (menu.parentNode) menu.remove();
                 document.removeEventListener('click', handler);
             });
         }, 0);
     }
 
-    document.querySelectorAll('.imgbox img').forEach(function (img) {
-        img.addEventListener('click', function () {
+    // === 事件委派：#wrap（圖片 + 資料夾） ===
+
+    // click — 圖片複製到剪貼簿
+    wrap.addEventListener('click', function (e) {
+        const img = e.target.closest('.imgbox img');
+        if (img) {
             bridge.copyApngFile(img.getAttribute('data-path'));
             showHint('已複製檔案到剪貼簿');
-        });
-        // 支援拖曳圖片
-        img.setAttribute('draggable', 'true');
-        img.addEventListener('dragstart', function (e) {
-            e.dataTransfer.setData('type', 'file');
-            e.dataTransfer.setData('path', img.getAttribute('data-path'));
-        });
-        img.addEventListener('contextmenu', function (e) {
+        }
+    });
+
+    // dblclick — 資料夾導覽
+    wrap.addEventListener('dblclick', function (e) {
+        const box = e.target.closest('.folderbox');
+        if (box) {
+            bridge.openFolder(box.getAttribute('data-folder'));
+        }
+    });
+
+    // contextmenu — 圖片/資料夾右鍵選單
+    wrap.addEventListener('contextmenu', function (e) {
+        // 圖片右鍵
+        const img = e.target.closest('.imgbox img');
+        if (img) {
             e.preventDefault();
             const oldPath = img.getAttribute('data-path');
             const oldName = oldPath.split(/[/\\]/).pop();
             const dotIdx = oldName.lastIndexOf('.');
             const base = dotIdx > 0 ? oldName.slice(0, dotIdx) : oldName;
             const ext = dotIdx > 0 ? oldName.slice(dotIdx) : '';
-            createContextMenu([{
+            createContextMenu([
+                {
                     label: '變更名稱',
                     action: function () {
                         const input = prompt('變更檔案名稱：', base);
@@ -157,31 +164,67 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
                     }
                 }
             ], e.clientX, e.clientY);
-        });
-    });
-    document.querySelectorAll('.folderbox').forEach(function (box) {
-        box.addEventListener('dblclick', function () {
-            // .. 或一般資料夾都要點兩下才切換
-            bridge.openFolder(box.getAttribute('data-folder'));
-        });
-        // 支援拖曳資料夾（.. 不可被拖曳）
-        if (!box.dataset.up) {
-            box.setAttribute('draggable', 'true');
-            box.addEventListener('dragstart', function (e) {
-                e.dataTransfer.setData('type', 'folder');
-                e.dataTransfer.setData('path', box.getAttribute('data-folder'));
-            });
+            return;
         }
-        // 支援成為拖曳目標（.. 也可當目標）
-        box.addEventListener('dragover', function (e) {
+
+        // 資料夾右鍵（.. 不顯示）
+        const box = e.target.closest('.folderbox');
+        if (box && box.dataset.up !== '1') {
             e.preventDefault();
-        });
-        box.addEventListener('drop', function (e) {
+            const oldPath = box.getAttribute('data-folder');
+            const oldName = oldPath.split(/[/\\]/).pop();
+            createContextMenu([
+                {
+                    label: '變更名稱',
+                    action: function () {
+                        const input = prompt('變更資料夾名稱：', oldName);
+                        if (input && input !== oldName) {
+                            bridge.renameFolder(oldPath, input);
+                        }
+                    }
+                },
+                {
+                    label: '刪除資料夾',
+                    action: function () {
+                        if (confirm('確定要刪除此資料夾及其所有內容嗎？')) {
+                            bridge.deleteFolder(oldPath);
+                        }
+                    }
+                }
+            ], e.clientX, e.clientY);
+        }
+    });
+
+    // dragstart — 圖片/資料夾拖曳開始
+    wrap.addEventListener('dragstart', function (e) {
+        const img = e.target.closest('.imgbox img');
+        if (img) {
+            e.dataTransfer.setData('type', 'file');
+            e.dataTransfer.setData('path', img.getAttribute('data-path'));
+            return;
+        }
+        const box = e.target.closest('.folderbox');
+        if (box && !box.dataset.up) {
+            e.dataTransfer.setData('type', 'folder');
+            e.dataTransfer.setData('path', box.getAttribute('data-folder'));
+        }
+    });
+
+    // dragover — 資料夾可接收拖曳
+    wrap.addEventListener('dragover', function (e) {
+        if (e.target.closest('.folderbox')) {
+            e.preventDefault();
+        }
+    });
+
+    // drop — 檔案/資料夾放置到目標資料夾
+    wrap.addEventListener('drop', function (e) {
+        const box = e.target.closest('.folderbox');
+        if (box) {
             e.preventDefault();
             const srcType = e.dataTransfer.getData('type');
             const srcPath = e.dataTransfer.getData('path');
             const targetPath = box.getAttribute('data-folder');
-            // .. 也可當目標（搬到上一層）
             if (srcType === 'file') {
                 bridge.moveFile(srcPath, targetPath);
             } else if (srcType === 'folder') {
@@ -189,53 +232,40 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
                     bridge.moveFolder(srcPath, targetPath);
                 }
             }
-        });
-        box.addEventListener('contextmenu', function (e) {
-            // .. 資料夾不顯示右鍵選單
-            if (box.dataset.up === '1') return;
-            e.preventDefault();
-            const oldPath = box.getAttribute('data-folder');
-            const oldName = oldPath.split(/[/\\]/).pop();
-            createContextMenu([{
-                label: '變更名稱',
-                action: function () {
-                    const input = prompt('變更資料夾名稱：', oldName);
-                    if (input && input !== oldName) {
-                        bridge.renameFolder(oldPath, input);
-                    }
-                }
-            }, {
-                label: '刪除資料夾',
-                action: function () {
-                    if (confirm('確定要刪除此資料夾及其所有內容嗎？')) {
-                        bridge.deleteFolder(oldPath);
-                    }
-                }
-            }], e.clientX, e.clientY);
-        });
+        }
     });
-    // 點擊 breadcrumb 跳資料夾
-    document.querySelectorAll('.breadcrumb').forEach(function (el) {
-        el.addEventListener('click', function (e) {
+
+    // === 事件委派：#navbox（breadcrumb） ===
+
+    navbox.addEventListener('click', function (e) {
+        const bc = e.target.closest('.breadcrumb');
+        if (bc) {
             e.preventDefault();
-            bridge.openFolder(el.getAttribute('data-folder'));
-        });
-        // 支援拖曳圖片到 breadcrumb
-        el.addEventListener('dragover', function (e) {
+            bridge.openFolder(bc.getAttribute('data-folder'));
+        }
+    });
+
+    navbox.addEventListener('dragover', function (e) {
+        if (e.target.closest('.breadcrumb')) {
             e.preventDefault();
-        });
-        el.addEventListener('drop', function (e) {
+        }
+    });
+
+    navbox.addEventListener('drop', function (e) {
+        const bc = e.target.closest('.breadcrumb');
+        if (bc) {
             e.preventDefault();
             const srcType = e.dataTransfer.getData('type');
             const srcPath = e.dataTransfer.getData('path');
-            const targetPath = el.getAttribute('data-folder');
+            const targetPath = bc.getAttribute('data-folder');
             if (srcType === 'file' && srcPath && targetPath) {
                 bridge.moveFile(srcPath, targetPath);
             }
-        });
+        }
     });
 
-    // 搜尋功能
+    // === 搜尋功能 ===
+
     const searchInput = document.getElementById('searchInput');
     const clearSearch = document.getElementById('clearSearch');
 
@@ -268,7 +298,8 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
         });
     }
 
-    // 設定視窗
+    // === 設定視窗 ===
+
     const modal = document.getElementById("configsMenu");
     const btnSettings = document.getElementById("btnSettings");
     const closeBtn = document.getElementById("closeSettings");
@@ -276,7 +307,6 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
     // 打開設定視窗
     btnSettings.addEventListener("click", () => {
         modal.style.display = "block";
-
         loadConfig();
     });
 
