@@ -19,6 +19,7 @@ python main.py [可選_img_路徑]
 ```
 
 目前無自動化測試或 linting 設定。
+`start.bat` 開啟時會透過 git 檢查版本差異，並詢問是否要更新 (git pull)。
 
 ## 架構
 
