@@ -4,6 +4,50 @@ setlocal EnableExtensions
 set "SCRIPT_DIR=%~dp0"
 set "PYTHON=python"
 
+REM === Check for updates ===
+where git >nul 2>nul
+if errorlevel 1 goto :SKIP_UPDATE
+if not exist "%SCRIPT_DIR%.git" goto :SKIP_UPDATE
+
+pushd "%SCRIPT_DIR%"
+git fetch origin >nul 2>nul
+if errorlevel 1 (
+  echo [更新] 無法連線到遠端，跳過更新檢查。
+  popd
+  goto :SKIP_UPDATE
+)
+
+REM Compare local HEAD with remote
+for /f "delims=" %%A in ('git rev-parse HEAD') do set "LOCAL_HEAD=%%A"
+for /f "delims=" %%A in ('git rev-parse origin/main') do set "REMOTE_HEAD=%%A"
+
+if "%LOCAL_HEAD%"=="%REMOTE_HEAD%" (
+  echo [更新] 已是最新版本。
+  popd
+  goto :SKIP_UPDATE
+)
+
+echo.
+echo [更新] 發現新版本！
+set "UPDATE_CHOICE=N"
+set /p "UPDATE_CHOICE=是否要立即更新？(Y/N，預設N)： "
+if /i not "%UPDATE_CHOICE%"=="Y" (
+  echo [更新] 已跳過。
+  popd
+  goto :SKIP_UPDATE
+)
+
+echo [更新] 更新中...
+git pull origin main
+if errorlevel 1 (
+  echo [更新] 更新失敗，將以目前版本繼續啟動。
+) else (
+  echo [更新] 更新成功！
+)
+popd
+
+:SKIP_UPDATE
+
 REM Ensure venv exists
 if not exist "%SCRIPT_DIR%.venv" (
   echo Creating virtual environment...
