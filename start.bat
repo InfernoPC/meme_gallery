@@ -1,16 +1,36 @@
 ﻿@echo off
-setlocal EnableExtensions
+setlocal EnableExtensions EnableDelayedExpansion
 chcp 65001 >nul
 
 set "SCRIPT_DIR=%~dp0"
 set "PYTHON=python"
+set "REPO_URL=git@gitlab-srcit.ieiworld.com:iei_it_notes/meme_gallery.git"
 
 REM === Check for updates ===
 where git >nul 2>nul
 if errorlevel 1 goto :SKIP_UPDATE
-if not exist "%SCRIPT_DIR%.git" goto :SKIP_UPDATE
 
 pushd "%SCRIPT_DIR%"
+
+REM 若沒有 .git，詢問是否要初始化以啟用自動更新
+if not exist "%SCRIPT_DIR%.git" (
+  echo [更新] 偵測到此目錄沒有 Git 版本控制。
+  set "INIT_CHOICE=N"
+  set /p "INIT_CHOICE=是否要初始化 Git 以啟用自動更新？(Y/N，預設N)： "
+  if /i not "!INIT_CHOICE!"=="Y" (
+    popd
+    goto :SKIP_UPDATE
+  )
+  echo [更新] 初始化 Git...
+  git init
+  git remote add origin %REPO_URL%
+  git fetch origin
+  git reset origin/main
+  git branch --set-upstream-to=origin/main main
+  echo [更新] Git 初始化完成，已連結遠端倉庫。
+  popd
+  goto :SKIP_UPDATE
+)
 git fetch origin >nul 2>nul
 if errorlevel 1 (
   echo [更新] 無法連線到遠端，跳過更新檢查。
