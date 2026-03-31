@@ -25,8 +25,7 @@ if not exist "%SCRIPT_DIR%.git" (
   git init
   git remote add origin %REPO_URL%
   git fetch origin
-  git reset origin/main
-  git branch --set-upstream-to=origin/main main
+  git reset --hard origin/main
   echo [更新] Git 初始化完成，已連結遠端倉庫。
   popd
   goto :SKIP_UPDATE
