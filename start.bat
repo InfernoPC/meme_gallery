@@ -1,5 +1,6 @@
 ﻿@echo off
 setlocal EnableExtensions
+chcp 65001 >nul
 
 set "SCRIPT_DIR=%~dp0"
 set "PYTHON=python"
@@ -38,7 +39,7 @@ if /i not "%UPDATE_CHOICE%"=="Y" (
 )
 
 echo [更新] 更新中...
-git pull origin main
+git pull --ff-only origin main
 if errorlevel 1 (
   echo [更新] 更新失敗，將以目前版本繼續啟動。
 ) else (
