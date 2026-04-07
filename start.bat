@@ -1,4 +1,4 @@
-﻿@echo off
+@echo off
 setlocal EnableExtensions EnableDelayedExpansion
 chcp 65001 >nul
 
@@ -12,27 +12,27 @@ if errorlevel 1 goto :SKIP_UPDATE
 
 pushd "%SCRIPT_DIR%"
 
-REM 若沒有 .git，詢問是否要初始化以啟用自動更新
+REM If no .git, ask to initialize for auto-update
 if not exist "%SCRIPT_DIR%.git" (
-  echo [更新] 偵測到此目錄沒有 Git 版本控制。
+  echo [Update] No Git version control detected.
   set "INIT_CHOICE=N"
-  set /p "INIT_CHOICE=是否要初始化 Git 以啟用自動更新？(Y/N，預設N)： "
+  set /p "INIT_CHOICE=Initialize Git for auto-update? [Y/N, default N]: "
   if /i not "!INIT_CHOICE!"=="Y" (
     popd
     goto :SKIP_UPDATE
   )
-  echo [更新] 初始化 Git...
-  git init
-  git remote add origin %REPO_URL%
-  git fetch origin
-  git reset --hard origin/main
-  echo [更新] Git 初始化完成，已連結遠端倉庫。
+  echo [Update] Initializing Git...
+  call git init
+  call git remote add origin %REPO_URL%
+  call git fetch origin
+  call git reset --hard origin/main
+  echo [Update] Git initialized and linked to remote.
   popd
   goto :SKIP_UPDATE
 )
-git fetch origin >nul 2>nul
+call git fetch origin >nul 2>nul
 if errorlevel 1 (
-  echo [更新] 無法連線到遠端，跳過更新檢查。
+  echo [Update] Cannot connect to remote, skipping update check.
   popd
   goto :SKIP_UPDATE
 )
@@ -42,27 +42,27 @@ for /f "delims=" %%A in ('git rev-parse HEAD') do set "LOCAL_HEAD=%%A"
 for /f "delims=" %%A in ('git rev-parse origin/main') do set "REMOTE_HEAD=%%A"
 
 if "%LOCAL_HEAD%"=="%REMOTE_HEAD%" (
-  echo [更新] 已是最新版本。
+  echo [Update] Already up to date.
   popd
   goto :SKIP_UPDATE
 )
 
 echo.
-echo [更新] 發現新版本！
+echo [Update] New version available!
 set "UPDATE_CHOICE=N"
-set /p "UPDATE_CHOICE=是否要立即更新？(Y/N，預設N)： "
+set /p "UPDATE_CHOICE=Update now? [Y/N, default N]: "
 if /i not "%UPDATE_CHOICE%"=="Y" (
-  echo [更新] 已跳過。
+  echo [Update] Skipped.
   popd
   goto :SKIP_UPDATE
 )
 
-echo [更新] 更新中...
-git pull --ff-only origin main
+echo [Update] Updating...
+call git pull --ff-only origin main
 if errorlevel 1 (
-  echo [更新] 更新失敗，將以目前版本繼續啟動。
+  echo [Update] Update failed, continuing with current version.
 ) else (
-  echo [更新] 更新成功！
+  echo [Update] Update successful!
 )
 popd
 
@@ -70,8 +70,14 @@ popd
 
 REM Ensure venv exists
 if not exist "%SCRIPT_DIR%.venv" (
-  echo Creating virtual environment...
-  %PYTHON% -m venv "%SCRIPT_DIR%.venv"
+  echo [Info] Creating virtual environment...
+  call %PYTHON% -m venv "%SCRIPT_DIR%.venv"
+  if errorlevel 1 (
+    echo [Error] Failed to create virtual environment!
+    pause
+    exit /b 1
+  )
+  echo [Info] Virtual environment created.
 )
 
 REM Paths
@@ -90,8 +96,8 @@ if exist "%HASH_FILE%" (
   for /f "usebackq delims=" %%B in ("%HASH_FILE%") do set "OLD_HASH=%%B"
 )
 
-echo Current requirements hash: %REQ_HASH%
-echo Previous requirements hash: %OLD_HASH%
+echo [Info] Current requirements hash: %REQ_HASH%
+echo [Info] Previous requirements hash: %OLD_HASH%
 
 set INSTALL_REQ=0
 if not defined OLD_HASH (
@@ -102,17 +108,23 @@ if not defined OLD_HASH (
 
 REM Install if needed
 if %INSTALL_REQ%==1 (
-  echo Installing dependencies...
-  python -m pip install --upgrade pip
-  pip install -r "%REQUIREMENTS%"
+  echo [Info] Installing dependencies...
+  call python -m pip install --upgrade pip
+  call pip install -r "%REQUIREMENTS%"
+  if errorlevel 1 (
+    echo [Error] Failed to install dependencies!
+    pause
+    exit /b 1
+  )
   > "%HASH_FILE%" (
     <nul set /p="%REQ_HASH%"
   )
+  echo [Info] Dependencies installed.
 ) else (
-  echo Dependencies unchanged, skipping installation.
+  echo [Info] Dependencies unchanged, skipping installation.
 )
 
-echo Starting application...
+echo [Info] Starting application...
 start "" "%SCRIPT_DIR%.venv\Scripts\pythonw.exe" "%SCRIPT_DIR%main.py"
 
 endlocal
