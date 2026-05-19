@@ -94,6 +94,12 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
         let menu = document.createElement('div');
         menu.className = 'context-menu';
         items.forEach(item => {
+            if (item.separator) {
+                let sep = document.createElement('div');
+                sep.className = 'context-menu-sep';
+                menu.appendChild(sep);
+                return;
+            }
             let btn = document.createElement('div');
             btn.className = 'context-menu-item';
             btn.textContent = item.label;
@@ -147,6 +153,15 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
             const ext = dotIdx > 0 ? oldName.slice(dotIdx) : '';
             createContextMenu([
                 {
+                    label: '開啟圖片',
+                    action: function () { bridge.openFile(oldPath); }
+                },
+                {
+                    label: '開啟所在位置',
+                    action: function () { bridge.openInExplorer(oldPath); }
+                },
+                { separator: true },
+                {
                     label: '變更名稱',
                     action: function () {
                         const input = prompt('變更檔案名稱：', base);
@@ -174,6 +189,11 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
             const oldPath = box.getAttribute('data-folder');
             const oldName = oldPath.split(/[/\\]/).pop();
             createContextMenu([
+                {
+                    label: '開啟所在位置',
+                    action: function () { bridge.openInExplorer(oldPath); }
+                },
+                { separator: true },
                 {
                     label: '變更名稱',
                     action: function () {

@@ -232,6 +232,12 @@ body::-webkit-scrollbar {
     border-radius: 6px;
 }
 
+.context-menu-sep {
+    height: 1px;
+    background: var(--contextmenu-border-color);
+    margin: 4px 10px;
+}
+
 .context-menu-item:hover {
     background: var(--contextmenu-item-hover-bg-color);
     color: var(--contextmenu-item-hover-fg-color);

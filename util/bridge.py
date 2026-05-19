@@ -244,3 +244,24 @@ class Bridge(QObject):
     @pyqtSlot(str)
     def openFolder(self, folder_path):
         self.reload_func(folder_path)
+
+    @pyqtSlot(str)
+    def openFile(self, file_path):
+        import os
+        abs_path = os.path.abspath(file_path)
+        try:
+            os.startfile(abs_path)
+        except Exception as e:
+            self.showHint(f'[Open File Error] {e}', 'error')
+
+    @pyqtSlot(str)
+    def openInExplorer(self, path):
+        import os, subprocess
+        abs_path = os.path.abspath(path)
+        try:
+            if os.path.isfile(abs_path):
+                subprocess.Popen(['explorer', '/select,', abs_path])
+            else:
+                subprocess.Popen(['explorer', abs_path])
+        except Exception as e:
+            self.showHint(f'[Open Explorer Error] {e}', 'error')
