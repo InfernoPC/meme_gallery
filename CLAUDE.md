@@ -74,6 +74,16 @@ main.py 透過替換 `static/template.html` 中的佔位符產生 HTML：
 - 註解與 UI 文字使用繁體中文
 - 路徑處理使用 `os.path` 以確保跨平台相容性
 
+## 版本管理
+
+每次 git commit 前，若有功能新增或修正，須同步更新以下兩個檔案：
+
+- `version.py`：依 Semantic Versioning 規範調整版本號（無 `v` 前綴）
+  - PATCH（1.0.**x**）：bug fix
+  - MINOR（1.**x**.0）：新功能、向下相容
+  - MAJOR（**x**.0.0）：破壞性變更
+- `CHANGELOG.md`：在最上方新增對應版本區塊，格式參考現有條目
+
 ## 已知問題
 
 - GIF 檔案可能只播放一次而非循環（QWebEngineView 渲染特性）

@@ -16,6 +16,7 @@
         <button id="btnDownloadLineSticker" title="輸入 LINE 貼圖商店網址，自動下載整組貼圖">下載 Line 貼圖</button>
         <!-- 可擴充更多按鈕 -->
         <button id="btnSettings" class="settings-btn">⚙️</button>
+        <button id="btnAbout" title="關於此應用程式">ℹ</button>
 
     </div>
     <div id="navbox">
@@ -46,6 +47,16 @@
                 <li data-value="theme-deepblue">深藍</li>
             </ul>
             <!-- 其他設定選項可以放在這裡。 -->
+        </div>
+    </div>
+    <!-- 關於視窗 -->
+    <div id="aboutModal" class="config">
+        <div class="config-content">
+            <span class="close" id="closeAbout">&times;</span>
+            <h2>關於</h2>
+            <p id="aboutVersion" style="margin-bottom:12px;font-weight:bold;"></p>
+            <hr style="border:none;border-top:1px solid var(--config-border-color);margin:0 0 12px 0;">
+            <div id="changelogContent" class="changelog-content"></div>
         </div>
     </div>
     <script src="static/main.js"></script>

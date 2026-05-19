@@ -1,8 +1,26 @@
 from PyQt6.QtCore import QObject, pyqtSlot
-import json
+import json, os
 CONFIG_FILE = "config.json"
 
 class Bridge(QObject):
+    @pyqtSlot(result=str)
+    def getAppVersion(self):
+        from version import VERSION
+        return VERSION
+
+    @pyqtSlot(result=str)
+    def getChangelog(self):
+        try:
+            changelog_path = os.path.join(
+                os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                'CHANGELOG.md'
+            )
+            with open(changelog_path, 'r', encoding='utf-8') as f:
+                return f.read()
+        except Exception:
+            return '（無法讀取 CHANGELOG.md）'
+
+
     @pyqtSlot(str, str)
     def downloadLineSticker(self, url, target_folder):
         from util.stickerdownloader import StickerDownloader

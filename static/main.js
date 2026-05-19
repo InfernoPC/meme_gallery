@@ -379,4 +379,57 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
         });
     });
 
+    // === 關於視窗 ===
+    const aboutModal = document.getElementById('aboutModal');
+    const btnAbout = document.getElementById('btnAbout');
+    const closeAbout = document.getElementById('closeAbout');
+
+    function renderChangelog(md) {
+        const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        let html = '';
+        let inList = false;
+        let firstH2 = true;
+        for (const line of md.split('\n')) {
+            if (line.startsWith('## ')) {
+                if (inList) { html += '</ul>'; inList = false; }
+                if (!firstH2) html += '<hr class="cl-sep">';
+                firstH2 = false;
+                html += `<h2>${esc(line.slice(3))}</h2>`;
+            } else if (line.startsWith('### ')) {
+                if (inList) { html += '</ul>'; inList = false; }
+                html += `<h3>${esc(line.slice(4))}</h3>`;
+            } else if (line.startsWith('# ')) {
+                if (inList) { html += '</ul>'; inList = false; }
+                html += `<h1>${esc(line.slice(2))}</h1>`;
+            } else if (line.startsWith('- ')) {
+                if (!inList) { html += '<ul>'; inList = true; }
+                html += `<li>${esc(line.slice(2))}</li>`;
+            } else {
+                if (inList) { html += '</ul>'; inList = false; }
+            }
+        }
+        if (inList) html += '</ul>';
+        return html;
+    }
+
+    btnAbout.addEventListener('click', () => {
+        bridge.getAppVersion((version) => {
+            document.getElementById('aboutVersion').textContent = `版本 ${version}`;
+        });
+        bridge.getChangelog((content) => {
+            document.getElementById('changelogContent').innerHTML = renderChangelog(content);
+        });
+        aboutModal.style.display = 'block';
+    });
+
+    closeAbout.addEventListener('click', () => {
+        aboutModal.style.display = 'none';
+    });
+
+    window.addEventListener('click', (event) => {
+        if (event.target === aboutModal) {
+            aboutModal.style.display = 'none';
+        }
+    });
+
 });
