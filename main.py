@@ -12,6 +12,28 @@ from util.bridge import Bridge
 
 EXTS = ('.png', '.apng', '.gif', '.jpg', '.jpeg', '.webp')
 
+def build_folder_tree(path, depth, base_dir, current_depth=0):
+  if depth <= 0 or not os.path.isdir(path):
+    return []
+  result = []
+  try:
+    items = sorted(os.listdir(path))
+  except Exception:
+    return []
+  norm_base = os.path.normpath(base_dir)
+  for name in items:
+    child = os.path.abspath(os.path.join(path, name))
+    if not os.path.isdir(child):
+      continue
+    try:
+      if os.path.normpath(os.path.commonpath([child, norm_base])) != norm_base:
+        continue
+    except ValueError:
+      continue
+    result.append({"name": name, "path": child, "depth": current_depth})
+    result.extend(build_folder_tree(child, depth - 1, base_dir, current_depth + 1))
+  return result
+
 def main():
   app = QApplication(sys.argv)
 
@@ -125,13 +147,23 @@ def main():
     breadcrumb = build_breadcrumb()
     default_theme = bridge.loadConfig('theme')
 
+    try:
+      tree_depth = int(bridge.loadConfig('folderTreeDepth') or '3')
+    except ValueError:
+      tree_depth = 3
+    tree_data = build_folder_tree(base_img_dir, tree_depth, os.path.abspath(base_img_dir))
+    tree_json = json.dumps(tree_data, ensure_ascii=False)
+    base_img_dir_json = json.dumps(os.path.abspath(base_img_dir), ensure_ascii=False)
+
     if first_load:
       first_load = False
       html = html_tpl.replace('{{folder_tags}}', folder_tags) \
         .replace('{{img_tags}}', img_tags) \
         .replace('{{rel_path}}', breadcrumb) \
-        .replace('{{cur_dir}}', cur_dir) \
-        .replace('{{default_theme}}', default_theme)
+        .replace('{{cur_dir}}', os.path.abspath(cur_dir)) \
+        .replace('{{default_theme}}', default_theme) \
+        .replace('{{folder_tree_json}}', tree_json) \
+        .replace('{{base_img_dir_json}}', base_img_dir_json)
       project_root = pathlib.Path(__file__).parent
       base_url = QUrl.fromLocalFile(str(project_root) + os.sep)
       view.setHtml(html, baseUrl=base_url)
@@ -141,9 +173,11 @@ def main():
       js = (
         f"document.getElementById('wrap').innerHTML = {json.dumps(wrap_content)};"
         f"document.querySelector('.path').innerHTML = {json.dumps(breadcrumb)};"
-        f"document.querySelector('.path').setAttribute('data-curr-dir', {json.dumps(cur_dir)});"
-        # 切換資料夾時清空搜尋
+        f"document.querySelector('.path').setAttribute('data-curr-dir', {json.dumps(os.path.abspath(cur_dir))});"
         f"var si = document.getElementById('searchInput'); if (si) si.value = '';"
+        f"window._folderTreeData = {tree_json};"
+        f"window._baseImgDir = {base_img_dir_json};"
+        f"if (window.syncFolderSidebar) window.syncFolderSidebar();"
       )
       view.page().runJavaScript(js)
 

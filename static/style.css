@@ -408,6 +408,146 @@ body::-webkit-scrollbar {
     margin: 10px 0;
 }
 
+/* ===== Drag Scroll Hints ===== */
+.drag-scroll-hint {
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    color: var(--navbox-fg-color);
+    opacity: 0;
+    transition: opacity 0.15s;
+}
+
+.drag-scroll-hint.active {
+    opacity: 0.9;
+}
+
+/* 拖曳時在捲動判定區域邊界加留白，避免內容重疊 */
+#wrap {
+    transition: padding-bottom 0.45s ease;
+}
+
+body.drag-active #wrap {
+    padding-bottom: 80px;
+    transition: none;
+}
+
+#sidebar-tree {
+    transition: padding-top 0.45s ease, padding-bottom 0.45s ease;
+}
+
+body.drag-active #sidebar-tree {
+    padding-top: 50px;
+    padding-bottom: 50px;
+    transition: none;
+}
+
+.main-drag-hint {
+    position: fixed;
+    left: 0;
+    right: 0;
+    height: 80px;
+    z-index: 45;
+}
+
+#drag-hint-top {
+    top: 40px;
+    background: linear-gradient(to bottom, var(--toolbar-bg-color), transparent);
+}
+
+#drag-hint-bottom {
+    bottom: 0;
+    background: linear-gradient(to top, var(--toolbar-bg-color), transparent);
+}
+
+#sidebar-hint-top,
+#sidebar-hint-bottom {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 50px;
+    z-index: 2;
+}
+
+#sidebar-hint-top {
+    top: 32px; /* sidebar-header 高度 */
+    background: linear-gradient(to bottom, var(--toolbar-bg-color), transparent);
+}
+
+#sidebar-hint-bottom {
+    bottom: 0;
+    background: linear-gradient(to top, var(--toolbar-bg-color), transparent);
+}
+
+/* ===== Folder Sidebar ===== */
+#folder-sidebar {
+    position: fixed;
+    top: 40px;
+    left: 0;
+    bottom: 0;
+    width: 220px;
+    z-index: 40;
+    background: var(--toolbar-bg-color);
+    border-right: 2px solid var(--box-hover-border-color);
+    box-shadow: 2px 0 12px var(--box-hover-shadow-color);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    transform: translateX(-100%);
+    transition: transform 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+#folder-sidebar.visible {
+    transform: translateX(0);
+}
+
+#sidebar-header {
+    padding: 10px 16px 8px;
+    font-size: 13px;
+    font-weight: bold;
+    color: var(--navbox-fg-color);
+    border-bottom: 1px solid var(--box-hover-border-color);
+    flex-shrink: 0;
+}
+
+#sidebar-tree {
+    overflow-y: auto;
+    flex: 1;
+    scrollbar-width: thin;
+    padding: 6px 0;
+}
+
+.tree-node {
+    padding: 6px 12px 6px 16px;
+    font-size: 13px;
+    color: var(--name-color);
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: background 0.1s;
+    user-select: none;
+}
+
+.tree-node:hover {
+    background: var(--button-hover-bg-color);
+    color: var(--button-hover-fg-color);
+}
+
+.tree-node.current {
+    background: var(--box-bg-color);
+    font-weight: bold;
+}
+
+.tree-node.drag-over {
+    background: var(--button-hover-bg-color);
+    color: var(--button-hover-fg-color);
+    outline: 2px solid var(--box-hover-border-color);
+    outline-offset: -2px;
+}
+
 /* ===== Font ===== */
 @font-face {
     font-family: "NaikaiFont";

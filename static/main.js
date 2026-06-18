@@ -221,13 +221,18 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
         if (img) {
             e.dataTransfer.setData('type', 'file');
             e.dataTransfer.setData('path', img.getAttribute('data-path'));
-            return;
+        } else {
+            const box = e.target.closest('.folderbox');
+            if (box && !box.dataset.up) {
+                e.dataTransfer.setData('type', 'folder');
+                e.dataTransfer.setData('path', box.getAttribute('data-folder'));
+            } else {
+                return;
+            }
         }
-        const box = e.target.closest('.folderbox');
-        if (box && !box.dataset.up) {
-            e.dataTransfer.setData('type', 'folder');
-            e.dataTransfer.setData('path', box.getAttribute('data-folder'));
-        }
+        const sidebar = document.getElementById('folder-sidebar');
+        if (sidebar) sidebar.classList.add('visible');
+        document.body.classList.add('drag-active');
     });
 
     // dragover — 資料夾可接收拖曳
@@ -252,6 +257,120 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
                     bridge.moveFolder(srcPath, targetPath);
                 }
             }
+        }
+    });
+
+    // 拖曳邊緣自動捲動 + 提示
+    const DRAG_SCROLL_MARGIN = 80;
+    const SIDEBAR_SCROLL_MARGIN = 50;
+    const DRAG_SCROLL_MAX = 12;
+
+    let _mainScrollSpeed = 0;
+    let _sidebarScrollSpeed = 0;
+    let _dragScrollFrame = null;
+
+    function _dragScrollStep() {
+        if (_mainScrollSpeed !== 0) window.scrollBy(0, _mainScrollSpeed);
+        if (_sidebarScrollSpeed !== 0) {
+            const st = document.getElementById('sidebar-tree');
+            if (st) st.scrollTop += _sidebarScrollSpeed;
+        }
+        if (_mainScrollSpeed !== 0 || _sidebarScrollSpeed !== 0) {
+            _dragScrollFrame = requestAnimationFrame(_dragScrollStep);
+        } else {
+            _dragScrollFrame = null;
+        }
+    }
+
+    function _setHint(id, active) {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle('active', active);
+    }
+
+    document.addEventListener('dragover', function (e) {
+        const sidebarEl = document.getElementById('folder-sidebar');
+        const inSidebar = sidebarEl && sidebarEl.classList.contains('visible') &&
+            (function () {
+                const r = sidebarEl.getBoundingClientRect();
+                return e.clientX >= r.left && e.clientX <= r.right &&
+                       e.clientY >= r.top  && e.clientY <= r.bottom;
+            }());
+
+        if (inSidebar) {
+            _mainScrollSpeed = 0;
+            _setHint('drag-hint-top', false);
+            _setHint('drag-hint-bottom', false);
+
+            const r = sidebarEl.getBoundingClientRect();
+            const headerH = 32;
+            const relY = e.clientY - r.top - headerH;
+            const h = r.height - headerH;
+            if (relY < SIDEBAR_SCROLL_MARGIN) {
+                _sidebarScrollSpeed = -DRAG_SCROLL_MAX * (1 - Math.max(0, relY) / SIDEBAR_SCROLL_MARGIN);
+                _setHint('sidebar-hint-top', true);
+                _setHint('sidebar-hint-bottom', false);
+            } else if (relY > h - SIDEBAR_SCROLL_MARGIN) {
+                _sidebarScrollSpeed = DRAG_SCROLL_MAX * (1 - Math.max(0, h - relY) / SIDEBAR_SCROLL_MARGIN);
+                _setHint('sidebar-hint-bottom', true);
+                _setHint('sidebar-hint-top', false);
+            } else {
+                _sidebarScrollSpeed = 0;
+                _setHint('sidebar-hint-top', false);
+                _setHint('sidebar-hint-bottom', false);
+            }
+        } else {
+            _sidebarScrollSpeed = 0;
+            _setHint('sidebar-hint-top', false);
+            _setHint('sidebar-hint-bottom', false);
+
+            const y = e.clientY;
+            const h = window.innerHeight;
+            if (y < DRAG_SCROLL_MARGIN) {
+                _mainScrollSpeed = -DRAG_SCROLL_MAX * (1 - y / DRAG_SCROLL_MARGIN);
+                _setHint('drag-hint-top', true);
+                _setHint('drag-hint-bottom', false);
+            } else if (y > h - DRAG_SCROLL_MARGIN) {
+                _mainScrollSpeed = DRAG_SCROLL_MAX * (1 - (h - y) / DRAG_SCROLL_MARGIN);
+                _setHint('drag-hint-bottom', true);
+                _setHint('drag-hint-top', false);
+            } else {
+                _mainScrollSpeed = 0;
+                _setHint('drag-hint-top', false);
+                _setHint('drag-hint-bottom', false);
+            }
+        }
+
+        if ((_mainScrollSpeed !== 0 || _sidebarScrollSpeed !== 0) && !_dragScrollFrame) {
+            _dragScrollFrame = requestAnimationFrame(_dragScrollStep);
+        }
+    });
+
+    function _stopDragScroll() {
+        _mainScrollSpeed = 0;
+        _sidebarScrollSpeed = 0;
+        if (_dragScrollFrame) {
+            cancelAnimationFrame(_dragScrollFrame);
+            _dragScrollFrame = null;
+        }
+        ['drag-hint-top', 'drag-hint-bottom', 'sidebar-hint-top', 'sidebar-hint-bottom']
+            .forEach(function (id) { _setHint(id, false); });
+        document.body.classList.remove('drag-active');
+    }
+
+    // dragend — 拖曳結束，收起 sidebar
+    wrap.addEventListener('dragend', function () {
+        _stopDragScroll();
+        const sidebar = document.getElementById('folder-sidebar');
+        if (sidebar) sidebar.classList.remove('visible');
+    });
+
+    // 安全網：滑鼠移出視窗時也收起（QWebEngineView 有時不觸發 dragend）
+    document.addEventListener('dragleave', function (e) {
+        if (e.clientX <= 0 || e.clientY <= 0 ||
+            e.clientX >= window.innerWidth || e.clientY >= window.innerHeight) {
+            _stopDragScroll();
+            const sidebar = document.getElementById('folder-sidebar');
+            if (sidebar) sidebar.classList.remove('visible');
         }
     });
 
@@ -283,6 +402,54 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
             }
         }
     });
+
+    // === 資料夾 Sidebar ===
+
+    function makeSidebarItem(path, label, depth, curDir) {
+        const item = document.createElement('div');
+        item.className = 'tree-node';
+        item.setAttribute('data-folder', path);
+        item.style.paddingLeft = (16 + depth * 20) + 'px';
+        if (path === curDir) item.classList.add('current');
+        item.textContent = label;
+        item.addEventListener('click', function () { bridge.openFolder(path); });
+        item.addEventListener('dragover', function (e) { e.preventDefault(); });
+        item.addEventListener('dragenter', function () { item.classList.add('drag-over'); });
+        item.addEventListener('dragleave', function () { item.classList.remove('drag-over'); });
+        item.addEventListener('drop', function (e) {
+            e.preventDefault();
+            item.classList.remove('drag-over');
+            const srcType = e.dataTransfer.getData('type');
+            const srcPath = e.dataTransfer.getData('path');
+            if (srcType === 'file') {
+                bridge.moveFile(srcPath, path);
+            } else if (srcType === 'folder') {
+                if (srcPath !== path && !path.startsWith(srcPath + '\\')) {
+                    bridge.moveFolder(srcPath, path);
+                }
+            }
+        });
+        return item;
+    }
+
+    function renderFolderSidebar(treeData, curDir) {
+        const container = document.getElementById('sidebar-tree');
+        if (!container) return;
+        container.innerHTML = '';
+        // 根目錄固定在最頂端
+        if (window._baseImgDir) {
+            container.appendChild(makeSidebarItem(window._baseImgDir, '🏠 img', 0, curDir));
+        }
+        (treeData || []).forEach(function (node) {
+            container.appendChild(makeSidebarItem(node.path, '📁 ' + node.name, node.depth + 1, curDir));
+        });
+    }
+
+    window.syncFolderSidebar = function () {
+        renderFolderSidebar(window._folderTreeData, getCurrentDir());
+    };
+
+    renderFolderSidebar(window._folderTreeData, getCurrentDir());
 
     // === 搜尋功能 ===
 
@@ -324,20 +491,30 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
     const btnSettings = document.getElementById("btnSettings");
     const closeBtn = document.getElementById("closeSettings");
 
+    function loadDepthConfig() {
+        bridge.loadConfig('folderTreeDepth', function (val) {
+            const depth = val || '3';
+            document.querySelectorAll('#depthOptions li').forEach(function (li) {
+                li.classList.toggle('active', li.dataset.value === depth);
+            });
+        });
+    }
+
     // 打開設定視窗
     btnSettings.addEventListener("click", () => {
         modal.style.display = "block";
         loadConfig();
+        loadDepthConfig();
     });
 
     function loadConfig() {
         bridge.loadConfig("theme", (theme) => {
             // 先清掉所有 active
-            document.querySelectorAll('#configsMenu .options li')
+            document.querySelectorAll('#themeOptions li')
                 .forEach(opt => opt.classList.remove('active'));
 
             // 設定目前主題為 active
-            const activeOpt = document.querySelector(`#configsMenu .options li[data-value="${theme}"]`);
+            const activeOpt = document.querySelector(`#themeOptions li[data-value="${theme}"]`);
             if (activeOpt) {
                 activeOpt.classList.add('active');
             }
@@ -356,10 +533,10 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
         }
     });
 
-    document.querySelectorAll('#configsMenu .options li').forEach(li => {
+    document.querySelectorAll('#themeOptions li').forEach(li => {
         li.addEventListener('click', () => {
             // 先清掉所有 active
-            document.querySelectorAll('#configsMenu .options li')
+            document.querySelectorAll('#themeOptions li')
                 .forEach(opt => opt.classList.remove('active'));
 
             // 設定目前被點的為 active
@@ -376,6 +553,15 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
                 document.body.classList.add(themeClass);
             }
             bridge.saveConfig("theme", themeClass);
+        });
+    });
+
+    document.querySelectorAll('#depthOptions li').forEach(function (li) {
+        li.addEventListener('click', function () {
+            document.querySelectorAll('#depthOptions li').forEach(l => l.classList.remove('active'));
+            li.classList.add('active');
+            bridge.saveConfig('folderTreeDepth', li.dataset.value);
+            bridge.openFolder(getCurrentDir());
         });
     });
 

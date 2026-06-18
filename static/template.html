@@ -6,9 +6,16 @@
     <title>APNG WebView</title>
     <link rel="stylesheet" href="static/style.css">
     <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+    <script>window._folderTreeData = {{folder_tree_json}}; window._baseImgDir = {{base_img_dir_json}};</script>
 </head>
 
 <body class="{{default_theme}}">
+    <div id="folder-sidebar">
+        <div id="sidebar-header">資料夾</div>
+        <div id="sidebar-hint-top" class="drag-scroll-hint">↑</div>
+        <div id="sidebar-tree"></div>
+        <div id="sidebar-hint-bottom" class="drag-scroll-hint">↓</div>
+    </div>
     <div id="toolbar">
         <button id="btnNewFolder" title="在目前資料夾內建立新的子資料夾">建立資料夾</button>
         <button id="btnReloadAll" title="重新整理頁面內容">重新載入全部</button>
@@ -31,6 +38,8 @@
         {{img_tags}}
     </div>
     <div id="hint"></div>
+    <div id="drag-hint-top" class="drag-scroll-hint main-drag-hint">↑</div>
+    <div id="drag-hint-bottom" class="drag-scroll-hint main-drag-hint">↓</div>
 
     <!-- 設定視窗 -->
     <div id="configsMenu" class="config">
@@ -38,13 +47,21 @@
             <span class="close" id="closeSettings">&times;</span>
             <h2>設定</h2>
             <p>選擇主題：</p>
-            <ul class="options">
+            <ul class="options" id="themeOptions">
                 <li data-value="">預設</li>
                 <li data-value="theme-pink">粉紅</li>
                 <li data-value="theme-greenapple">綠蘋果</li>
                 <li data-value="theme-purplepink">紫粉</li>
                 <li data-value="theme-lilac">丁香紫</li>
                 <li data-value="theme-deepblue">深藍</li>
+            </ul>
+            <p style="margin-top:16px;">資料夾樹狀層數（1–5）：</p>
+            <ul class="options" id="depthOptions">
+                <li data-value="1">1 層</li>
+                <li data-value="2">2 層</li>
+                <li data-value="3">3 層</li>
+                <li data-value="4">4 層</li>
+                <li data-value="5">5 層</li>
             </ul>
             <!-- 其他設定選項可以放在這裡。 -->
         </div>
