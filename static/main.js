@@ -231,7 +231,7 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
             }
         }
         const sidebar = document.getElementById('folder-sidebar');
-        if (sidebar) sidebar.classList.add('visible');
+        if (sidebar && !sidebar.classList.contains('pinned')) sidebar.classList.add('visible');
         document.body.classList.add('drag-active');
     });
 
@@ -357,11 +357,31 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
         document.body.classList.remove('drag-active');
     }
 
-    // dragend — 拖曳結束，收起 sidebar
+    // toggle sidebar 按鈕
+    const btnToggleSidebar = document.getElementById('btnToggleSidebar');
+    const sidebarEl = document.getElementById('folder-sidebar');
+
+    function isSidebarPinned() {
+        return sidebarEl && sidebarEl.classList.contains('pinned');
+    }
+
+    if (btnToggleSidebar) {
+        btnToggleSidebar.addEventListener('click', function () {
+            if (!sidebarEl) return;
+            const pinned = isSidebarPinned();
+            sidebarEl.classList.toggle('pinned', !pinned);
+            sidebarEl.classList.toggle('visible', !pinned);
+            btnToggleSidebar.classList.toggle('active', !pinned);
+        });
+    }
+
+    // dragend — 拖曳結束，收起 sidebar（已 pinned 則保留）
     wrap.addEventListener('dragend', function () {
         _stopDragScroll();
-        const sidebar = document.getElementById('folder-sidebar');
-        if (sidebar) sidebar.classList.remove('visible');
+        if (!isSidebarPinned()) {
+            const sidebar = document.getElementById('folder-sidebar');
+            if (sidebar) sidebar.classList.remove('visible');
+        }
     });
 
     // 安全網：滑鼠移出視窗時也收起（QWebEngineView 有時不觸發 dragend）
@@ -369,8 +389,10 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
         if (e.clientX <= 0 || e.clientY <= 0 ||
             e.clientX >= window.innerWidth || e.clientY >= window.innerHeight) {
             _stopDragScroll();
-            const sidebar = document.getElementById('folder-sidebar');
-            if (sidebar) sidebar.classList.remove('visible');
+            if (!isSidebarPinned()) {
+                const sidebar = document.getElementById('folder-sidebar');
+                if (sidebar) sidebar.classList.remove('visible');
+            }
         }
     });
 

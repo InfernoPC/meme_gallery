@@ -63,6 +63,22 @@ body::-webkit-scrollbar {
     /* 推到最右邊 */
 }
 
+#btnToggleSidebar {
+    width: 30px;
+    height: 28px;
+    padding: 0;
+    font-size: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-right: 0;
+}
+
+#btnToggleSidebar.active {
+    background: var(--button-hover-bg-color);
+    color: var(--button-hover-fg-color);
+}
+
 #btnSettings, #btnAbout {
     width: 30px;
     height: 28px;
