@@ -16,7 +16,7 @@ class StickerDownloader(QObject):
 
   def run(self):
     try:
-      if not re.match(r"^https://store\.line\.me/stickershop/product/\d+(/|/\w{2}-\w{4})?$", self.url):
+      if not re.match(r"^https://store\.line\.me/", self.url):
         self.progress.emit('[Line 貼圖] 請輸入正確的 Line 貼圖網址', 'error', 2000)
         return
 

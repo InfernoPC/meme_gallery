@@ -4,7 +4,7 @@ chcp 65001 >nul
 
 set "SCRIPT_DIR=%~dp0"
 set "PYTHON=python"
-set "REPO_URL=git@gitlab-srcit.ieiworld.com:iei_it_notes/meme_gallery.git"
+set "REPO_URL=https://github.com/InfernoPC/meme_gallery.git"
 
 REM === Check for updates ===
 where git >nul 2>nul
@@ -30,6 +30,16 @@ if not exist "%SCRIPT_DIR%.git" (
   popd
   goto :SKIP_UPDATE
 )
+REM 若目前 origin 不是指向 GitHub，自動切換為 GitHub HTTPS
+set "CUR_ORIGIN="
+for /f "delims=" %%A in ('git remote get-url origin 2^>nul') do set "CUR_ORIGIN=%%A"
+echo %CUR_ORIGIN% | findstr /i "github.com" >nul
+if errorlevel 1 (
+  echo [Update] 偵測到 origin 並非 GitHub，正在切換...
+  call git remote set-url origin %REPO_URL%
+  echo [Update] Remote 已更新為 GitHub HTTPS。
+)
+
 call git fetch origin >nul 2>nul
 if errorlevel 1 (
   echo [Update] Cannot connect to remote, skipping update check.
