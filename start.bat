@@ -1,4 +1,4 @@
-﻿@echo off
+@echo off
 setlocal EnableExtensions EnableDelayedExpansion
 chcp 65001 >nul
 
@@ -30,14 +30,14 @@ if not exist "%SCRIPT_DIR%.git" (
   popd
   goto :SKIP_UPDATE
 )
-REM 若目前 origin 不是指向 GitHub，自動切換為 GitHub HTTPS
+REM If origin is not GitHub, switch to GitHub HTTPS automatically
 set "CUR_ORIGIN="
 for /f "delims=" %%A in ('git remote get-url origin 2^>nul') do set "CUR_ORIGIN=%%A"
 echo %CUR_ORIGIN% | findstr /i "github.com" >nul
 if errorlevel 1 (
-  echo [Update] 偵測到 origin 並非 GitHub，正在切換...
+  echo [Update] origin is not GitHub, switching...
   call git remote set-url origin %REPO_URL%
-  echo [Update] Remote 已更新為 GitHub HTTPS。
+  echo [Update] Remote updated to GitHub HTTPS.
 )
 
 call git fetch origin >nul 2>nul
