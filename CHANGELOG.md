@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.1 (2026-08-11)
+### 修正
+- start.bat 加上 UTF-8 BOM，解決不同系統預設編碼下 chcp 65001 批次檔解析錯位（指令被截斷、誤觸發內建 date 指令）的問題
+
 ## 1.5.0 (2026-07-16)
 ### 新增
 - start.bat 自動偵測 origin remote 是否為 GitHub，若非則自動切換為 GitHub HTTPS，避免強制 SSH 登入
