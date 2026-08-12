@@ -12,6 +12,15 @@ from util.bridge import Bridge
 
 EXTS = ('.png', '.apng', '.gif', '.jpg', '.jpeg', '.webp')
 
+def file_url_with_cache_bust(fpath):
+  # QWebEngineView 會依 URL 快取已解碼的圖片資源，檔案內容被覆寫（例如去背）但路徑不變時
+  # 若不帶上依 mtime 產生的查詢字串，重新整理頁面仍會顯示快取的舊圖
+  try:
+    mtime = int(os.path.getmtime(fpath) * 1000)
+  except OSError:
+    mtime = 0
+  return f'{QUrl.fromLocalFile(fpath).toString()}?v={mtime}'
+
 def build_folder_tree(path, depth, base_dir, current_depth=0):
   if depth <= 0 or not os.path.isdir(path):
     return []
@@ -82,7 +91,7 @@ def main():
 
       if sub_imgs:
         first_img = os.path.join(folder_path, sub_imgs[0])
-        first_img_url = QUrl.fromLocalFile(first_img).toString()
+        first_img_url = file_url_with_cache_bust(first_img)
         folder_icon_html = f'''
           <div class="foldericon">
             📁
@@ -105,7 +114,7 @@ def main():
     img_tags = ''
     for fname in img_files:
       fpath = os.path.abspath(os.path.join(cur_dir, fname))
-      furl = QUrl.fromLocalFile(fpath).toString()
+      furl = file_url_with_cache_bust(fpath)
       ext = os.path.splitext(fname)[1].lower()
       loop_attr = ' loop' if ext in ['.gif', '.apng'] else ''
       img_tags += f'<div class="imgbox"><img src="{furl}" data-path="{fpath}" alt="{fname}"{loop_attr} loading="lazy" draggable="true" /><div class="imgname">{fname}</div></div>'

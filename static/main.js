@@ -162,6 +162,25 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
                 },
                 { separator: true },
                 {
+                    label: '去背',
+                    action: function () {
+                        bridge.previewRemoveBackground(oldPath, function (resultStr) {
+                            let result = null;
+                            try { result = JSON.parse(resultStr); } catch (e) { /* noop */ }
+                            if (!result) {
+                                showHint('去背失敗', 'error');
+                                return;
+                            }
+                            if (result.status === 'ok') {
+                                openBgRemovePreview(oldPath, result.preview);
+                            } else {
+                                showHint(result.message || '去背失敗', 'error');
+                            }
+                        });
+                    }
+                },
+                { separator: true },
+                {
                     label: '變更名稱',
                     action: function () {
                         const input = prompt('變更檔案名稱：', base);
@@ -585,6 +604,43 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
             bridge.saveConfig('folderTreeDepth', li.dataset.value);
             bridge.openFolder(getCurrentDir());
         });
+    });
+
+    // === 去背預覽視窗 ===
+    const bgRemoveModal = document.getElementById('bgRemoveModal');
+    const bgRemovePreviewImg = document.getElementById('bgRemovePreviewImg');
+    const bgRemoveOkBtn = document.getElementById('bgRemoveOkBtn');
+    const bgRemoveCancelBtn = document.getElementById('bgRemoveCancelBtn');
+    const closeBgRemove = document.getElementById('closeBgRemove');
+    let bgRemoveTargetPath = null;
+
+    function openBgRemovePreview(path, previewDataUrl) {
+        bgRemoveTargetPath = path;
+        bgRemovePreviewImg.src = previewDataUrl;
+        bgRemoveModal.style.display = 'block';
+    }
+
+    function closeBgRemoveModal(shouldCancelOnBackend) {
+        if (shouldCancelOnBackend && bgRemoveTargetPath) {
+            bridge.cancelRemoveBackground(bgRemoveTargetPath);
+        }
+        bgRemoveModal.style.display = 'none';
+        bgRemovePreviewImg.src = '';
+        bgRemoveTargetPath = null;
+    }
+
+    bgRemoveOkBtn.addEventListener('click', () => {
+        if (!bgRemoveTargetPath) return;
+        bridge.confirmRemoveBackground(bgRemoveTargetPath);
+        bgRemoveModal.style.display = 'none';
+        bgRemovePreviewImg.src = '';
+        bgRemoveTargetPath = null;
+    });
+
+    bgRemoveCancelBtn.addEventListener('click', () => closeBgRemoveModal(true));
+    closeBgRemove.addEventListener('click', () => closeBgRemoveModal(true));
+    window.addEventListener('click', (event) => {
+        if (event.target === bgRemoveModal) closeBgRemoveModal(true);
     });
 
     // === 關於視窗 ===

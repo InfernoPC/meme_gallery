@@ -162,6 +162,57 @@ body::-webkit-scrollbar {
   font-weight: bold;
 }
 
+/* ===== 去背預覽視窗 ===== */
+#bgRemovePreviewWrap {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin: 14px 0;
+    padding: 10px;
+    border-radius: 8px;
+    background-color: #cfcfcf;
+    background-image:
+        linear-gradient(45deg, #808080 25%, transparent 25%),
+        linear-gradient(-45deg, #808080 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #808080 75%),
+        linear-gradient(-45deg, transparent 75%, #808080 75%);
+    background-size: 16px 16px;
+    background-position: 0 0, 0 8px, 8px -8px, -8px 0px;
+}
+
+#bgRemovePreviewImg {
+    max-width: 100%;
+    max-height: 260px;
+    display: block;
+}
+
+.bg-remove-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 8px;
+}
+
+.bg-remove-actions button {
+    padding: 8px 18px;
+    border-radius: 8px;
+    border: 1px solid var(--config-border-color);
+    background: var(--button-bg-color);
+    color: var(--button-fg-color);
+    cursor: pointer;
+    font-size: 14px;
+}
+
+.bg-remove-actions button:hover {
+    background: var(--button-hover-bg-color);
+    color: var(--button-hover-fg-color);
+}
+
+#bgRemoveCancelBtn {
+    background: transparent;
+    color: var(--config-fg-color);
+}
+
 /* ===== Navigation Bar and Breadcrumb ===== */
 #navbox {
     position: fixed;

@@ -212,6 +212,45 @@ class Bridge(QObject):
         except Exception as e:
             self.showHint(f"[Rename File Error] {e}", 'error')
 
+    @pyqtSlot(str, result=str)
+    def previewRemoveBackground(self, file_path):
+        import os, json, base64
+        from io import BytesIO
+        from util.bgremove import compute_removal, STATUS_MESSAGES
+        abs_path = os.path.abspath(file_path)
+        try:
+            status, im = compute_removal(abs_path)
+        except Exception as e:
+            return json.dumps({'status': 'error', 'message': f'[去背 Error] {e}'})
+        if status != 'ok':
+            return json.dumps({'status': status, 'message': STATUS_MESSAGES.get(status, '去背失敗')})
+        buf = BytesIO()
+        im.save(buf, format='PNG')
+        b64 = base64.b64encode(buf.getvalue()).decode('ascii')
+        self._pending_bg_removal[abs_path] = im
+        return json.dumps({'status': 'ok', 'preview': f'data:image/png;base64,{b64}'})
+
+    @pyqtSlot(str)
+    def confirmRemoveBackground(self, file_path):
+        import os
+        abs_path = os.path.abspath(file_path)
+        im = self._pending_bg_removal.pop(abs_path, None)
+        if im is None:
+            self.showHint('[去背 Error] 找不到暫存的去背結果，請重新操作', 'error')
+            return
+        try:
+            im.save(abs_path)
+        except Exception as e:
+            self.showHint(f'[去背 Error] {e}', 'error')
+            return
+        self.reload_func(os.path.dirname(abs_path))
+        self.showHint('已完成去背', 'info')
+
+    @pyqtSlot(str)
+    def cancelRemoveBackground(self, file_path):
+        import os
+        self._pending_bg_removal.pop(os.path.abspath(file_path), None)
+
     @pyqtSlot(str, str)
     def saveConfig(self, key, value):
         self.config[key] = value
@@ -228,6 +267,7 @@ class Bridge(QObject):
         self.view = view
         self.view.page().loadFinished.connect(self._on_load_finished)
         self._pending_hints = []
+        self._pending_bg_removal = {}
         import os
         if os.path.exists(CONFIG_FILE):
             with open(CONFIG_FILE, "r", encoding="utf-8") as f:
