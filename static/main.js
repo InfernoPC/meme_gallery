@@ -27,6 +27,135 @@ window.showHint = function (msg, type = 'info', timeout = 2000) {
     }, timeout);
 };
 
+// === 通用對話框（取代 prompt / confirm / alert） ===
+
+const ILLEGAL_NAME_CHARS = /[\\/:*?"<>|]/;
+
+// 檔名 / 資料夾名稱共用的檢查，回傳錯誤訊息或空字串
+function validateName(name) {
+    if (!name) return '名稱不能是空白';
+    if (ILLEGAL_NAME_CHARS.test(name)) return '名稱不能包含 \\ / : * ? " < > |';
+    return '';
+}
+
+let _dialogResolve = null;
+
+function _escapeHtml(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+// opts: { title, message(html), value, placeholder, suffix, okText, danger, image, validate, confirmOnly }
+// 輸入模式 resolve 修剪過的字串、取消時 resolve null；確認模式 resolve true / false
+function openDialog(opts) {
+    const modal = document.getElementById('dialogModal');
+    const form = document.getElementById('dialogForm');
+    const input = document.getElementById('dialogInput');
+    const field = document.getElementById('dialogField');
+    const error = document.getElementById('dialogError');
+    const preview = document.getElementById('dialogPreview');
+
+    if (_dialogResolve) _closeDialog(opts.confirmOnly ? false : null);
+
+    document.getElementById('dialogTitle').textContent = opts.title || '';
+    document.getElementById('dialogMessage').innerHTML = opts.message || '';
+    document.getElementById('dialogSuffix').textContent = opts.suffix || '';
+    document.getElementById('dialogOk').textContent = opts.okText || '確定';
+    form.classList.toggle('is-confirm', !!opts.confirmOnly);
+    form.classList.toggle('is-danger', !!opts.danger);
+    form._validate = opts.validate || null;
+    form._confirmOnly = !!opts.confirmOnly;
+
+    preview.hidden = !opts.image;
+    preview.querySelector('img').src = opts.image || '';
+
+    input.value = opts.value || '';
+    input.placeholder = opts.placeholder || '';
+    field.classList.remove('invalid');
+    error.textContent = '';
+
+    modal.style.display = 'block';
+    modal.classList.add('open');
+    // 確認模式聚焦在主要按鈕，輸入模式全選預設值方便直接改
+    setTimeout(function () {
+        if (opts.confirmOnly) {
+            document.getElementById(opts.danger ? 'dialogCancel' : 'dialogOk').focus();
+        } else {
+            input.focus();
+            input.select();
+        }
+    }, 0);
+
+    return new Promise(function (resolve) { _dialogResolve = resolve; });
+}
+
+function _closeDialog(result) {
+    const modal = document.getElementById('dialogModal');
+    modal.style.display = 'none';
+    modal.classList.remove('open');
+    document.getElementById('dialogPreview').querySelector('img').src = '';
+    const resolve = _dialogResolve;
+    _dialogResolve = null;
+    if (resolve) resolve(result);
+}
+
+function showPrompt(opts) {
+    return openDialog(Object.assign({}, opts, { confirmOnly: false }));
+}
+
+function showConfirm(opts) {
+    return openDialog(Object.assign({}, opts, { confirmOnly: true }));
+}
+
+document.addEventListener('DOMContentLoaded', function () {
+    const modal = document.getElementById('dialogModal');
+    const form = document.getElementById('dialogForm');
+    const input = document.getElementById('dialogInput');
+    const field = document.getElementById('dialogField');
+    const error = document.getElementById('dialogError');
+
+    form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (form._confirmOnly) {
+            _closeDialog(true);
+            return;
+        }
+        const value = input.value.trim();
+        const msg = form._validate ? form._validate(value) : '';
+        if (msg) {
+            error.textContent = msg;
+            field.classList.add('invalid');
+            input.focus();
+            return;
+        }
+        _closeDialog(value);
+    });
+
+    // 輸入時即時清除錯誤
+    input.addEventListener('input', function () {
+        if (!field.classList.contains('invalid')) return;
+        const msg = form._validate ? form._validate(input.value.trim()) : '';
+        if (!msg) {
+            error.textContent = '';
+            field.classList.remove('invalid');
+        }
+    });
+
+    document.getElementById('dialogCancel').addEventListener('click', function () {
+        _closeDialog(form._confirmOnly ? false : null);
+    });
+
+    modal.addEventListener('click', function (e) {
+        if (e.target === modal) _closeDialog(form._confirmOnly ? false : null);
+    });
+
+    modal.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+            e.stopPropagation();
+            _closeDialog(form._confirmOnly ? false : null);
+        }
+    });
+});
+
 // 初始化 WebChannel
 new QWebChannel(qt.webChannelTransport, function (channel) {
     const bridge = channel.objects.bridge;
@@ -45,31 +174,41 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
     const btnReloadAll = document.getElementById('btnReloadAll');
     if (btnReloadAll) {
         btnReloadAll.addEventListener('click', function () {
-            bridge.openFolder('img');
+            bridge.openFolder(getCurrentDir());
         });
     }
 
     const btnNewFolder = document.getElementById('btnNewFolder');
     if (btnNewFolder) {
-        btnNewFolder.addEventListener('click', function () {
-            let folderName = prompt('請輸入新資料夾名稱：');
-            if (!folderName) return;
-            folderName = folderName.trim();
-            // 禁止非法字元: \/:*?"<>|
-            if (!folderName || /[\\/:*?"<>|]/.test(folderName)) {
-                alert('資料夾名稱不能包含以下字元：\\ / : * ? " < > |，且不能為空白');
-                return;
-            }
-            bridge.createFolder(getCurrentDir(), folderName);
+        btnNewFolder.addEventListener('click', async function () {
+            const crumbs = document.querySelectorAll('.path .breadcrumb');
+            const here = crumbs.length ? crumbs[crumbs.length - 1].textContent : '圖庫';
+            const folderName = await showPrompt({
+                title: '新增資料夾',
+                message: `建立在「<em>${_escapeHtml(here)}</em>」裡。`,
+                placeholder: '資料夾名稱',
+                okText: '建立',
+                validate: validateName
+            });
+            if (folderName) bridge.createFolder(getCurrentDir(), folderName);
         });
     }
 
     const btnDownloadLineSticker = document.getElementById('btnDownloadLineSticker');
     if (btnDownloadLineSticker) {
-        btnDownloadLineSticker.addEventListener('click', function () {
-            const url = prompt('請輸入 Line 貼圖網址：\n例如 https://store.line.me/stickershop/product/18301599/zh-Hant');
-            if (!url) return;
-            bridge.downloadLineSticker(url, getCurrentDir());
+        btnDownloadLineSticker.addEventListener('click', async function () {
+            const url = await showPrompt({
+                title: '下載 LINE 貼圖',
+                message: '貼上 LINE 貼圖商店的網址，整組貼圖會下載到目前資料夾。',
+                placeholder: 'https://store.line.me/stickershop/product/…',
+                okText: '下載',
+                validate: function (v) {
+                    if (!v) return '請貼上貼圖網址';
+                    if (!/^https:\/\/store\.line\.me\//.test(v)) return '網址要以 https://store.line.me/ 開頭';
+                    return '';
+                }
+            });
+            if (url) bridge.downloadLineSticker(url, getCurrentDir());
         });
     }
 
@@ -82,6 +221,7 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
 
     // Ctrl+V 支援
     document.addEventListener('paste', function (e) {
+        if (e.target.closest('input, textarea')) return;
         bridge.pasteImageFromClipboard(getCurrentDir());
         e.preventDefault();
     });
@@ -101,7 +241,7 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
                 return;
             }
             let btn = document.createElement('div');
-            btn.className = 'context-menu-item';
+            btn.className = 'context-menu-item' + (item.danger ? ' danger' : '');
             btn.textContent = item.label;
             btn.onclick = function () {
                 item.action();
@@ -109,9 +249,10 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
             };
             menu.appendChild(btn);
         });
-        menu.style.left = x + 'px';
-        menu.style.top = y + 'px';
         document.body.appendChild(menu);
+        // 靠近視窗邊緣時往內移，避免選單被裁切
+        menu.style.left = Math.max(4, Math.min(x, window.innerWidth - menu.offsetWidth - 4)) + 'px';
+        menu.style.top = Math.max(4, Math.min(y, window.innerHeight - menu.offsetHeight - 4)) + 'px';
         // 點擊其他地方關閉
         setTimeout(() => {
             document.addEventListener('click', function handler() {
@@ -128,9 +269,18 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
         const img = e.target.closest('.imgbox img');
         if (img) {
             bridge.copyApngFile(img.getAttribute('data-path'));
-            showHint('已複製檔案到剪貼簿');
+            stampCopied(img.closest('.imgbox'));
         }
     });
+
+    // 在被複製的圖片格蓋上「已複製」印章（重複點擊時重新播放）
+    function stampCopied(box) {
+        box.classList.remove('copied');
+        void box.offsetWidth;
+        box.classList.add('copied');
+        clearTimeout(box._stampTimer);
+        box._stampTimer = setTimeout(() => box.classList.remove('copied'), 900);
+    }
 
     // dblclick — 資料夾導覽
     wrap.addEventListener('dblclick', function (e) {
@@ -182,8 +332,15 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
                 { separator: true },
                 {
                     label: '變更名稱',
-                    action: function () {
-                        const input = prompt('變更檔案名稱：', base);
+                    action: async function () {
+                        const input = await showPrompt({
+                            title: '變更名稱',
+                            value: base,
+                            suffix: ext,
+                            okText: '變更名稱',
+                            image: img.src,
+                            validate: validateName
+                        });
                         if (input && input !== base) {
                             bridge.renameFile(oldPath, input + ext);
                         }
@@ -191,10 +348,16 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
                 },
                 {
                     label: '刪除圖片',
-                    action: function () {
-                        if (confirm('確定要刪除圖片嗎？')) {
-                            bridge.deleteFile(oldPath);
-                        }
+                    danger: true,
+                    action: async function () {
+                        const ok = await showConfirm({
+                            title: '刪除圖片',
+                            message: `「<em>${_escapeHtml(oldName)}</em>」會被永久刪除，無法復原。`,
+                            okText: '刪除',
+                            image: img.src,
+                            danger: true
+                        });
+                        if (ok) bridge.deleteFile(oldPath);
                     }
                 }
             ], e.clientX, e.clientY);
@@ -207,6 +370,8 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
             e.preventDefault();
             const oldPath = box.getAttribute('data-folder');
             const oldName = oldPath.split(/[/\\]/).pop();
+            const thumbImg = box.querySelector('.folderthumb');
+            const thumb = thumbImg ? thumbImg.src : '';
             createContextMenu([
                 {
                     label: '開啟所在位置',
@@ -215,8 +380,14 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
                 { separator: true },
                 {
                     label: '變更名稱',
-                    action: function () {
-                        const input = prompt('變更資料夾名稱：', oldName);
+                    action: async function () {
+                        const input = await showPrompt({
+                            title: '變更資料夾名稱',
+                            value: oldName,
+                            okText: '變更名稱',
+                            image: thumb,
+                            validate: validateName
+                        });
                         if (input && input !== oldName) {
                             bridge.renameFolder(oldPath, input);
                         }
@@ -224,10 +395,16 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
                 },
                 {
                     label: '刪除資料夾',
-                    action: function () {
-                        if (confirm('確定要刪除此資料夾及其所有內容嗎？')) {
-                            bridge.deleteFolder(oldPath);
-                        }
+                    danger: true,
+                    action: async function () {
+                        const ok = await showConfirm({
+                            title: '刪除資料夾',
+                            message: `「<em>${_escapeHtml(oldName)}</em>」和裡面所有的圖片、子資料夾都會被永久刪除，無法復原。`,
+                            okText: '刪除資料夾',
+                            image: thumb,
+                            danger: true
+                        });
+                        if (ok) bridge.deleteFolder(oldPath);
                     }
                 }
             ], e.clientX, e.clientY);
@@ -255,8 +432,18 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
     });
 
     // dragover — 資料夾可接收拖曳
+    let _dragOverBox = null;
+    function _setDragOverBox(box) {
+        if (_dragOverBox === box) return;
+        if (_dragOverBox) _dragOverBox.classList.remove('drag-over');
+        _dragOverBox = box;
+        if (box) box.classList.add('drag-over');
+    }
+
     wrap.addEventListener('dragover', function (e) {
-        if (e.target.closest('.folderbox')) {
+        const box = e.target.closest('.folderbox');
+        _setDragOverBox(box);
+        if (box) {
             e.preventDefault();
         }
     });
@@ -264,6 +451,7 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
     // drop — 檔案/資料夾放置到目標資料夾
     wrap.addEventListener('drop', function (e) {
         const box = e.target.closest('.folderbox');
+        _setDragOverBox(null);
         if (box) {
             e.preventDefault();
             const srcType = e.dataTransfer.getData('type');
@@ -321,7 +509,7 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
             _setHint('drag-hint-bottom', false);
 
             const r = sidebarEl.getBoundingClientRect();
-            const headerH = 32;
+            const headerH = document.getElementById('sidebar-header').offsetHeight;
             const relY = e.clientY - r.top - headerH;
             const h = r.height - headerH;
             if (relY < SIDEBAR_SCROLL_MARGIN) {
@@ -373,6 +561,7 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
         }
         ['drag-hint-top', 'drag-hint-bottom', 'sidebar-hint-top', 'sidebar-hint-bottom']
             .forEach(function (id) { _setHint(id, false); });
+        _setDragOverBox(null);
         document.body.classList.remove('drag-active');
     }
 
@@ -391,6 +580,7 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
             sidebarEl.classList.toggle('pinned', !pinned);
             sidebarEl.classList.toggle('visible', !pinned);
             btnToggleSidebar.classList.toggle('active', !pinned);
+            document.body.classList.toggle('sidebar-pinned', !pinned);
         });
     }
 
@@ -450,7 +640,8 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
         const item = document.createElement('div');
         item.className = 'tree-node';
         item.setAttribute('data-folder', path);
-        item.style.paddingLeft = (16 + depth * 20) + 'px';
+        item.style.paddingLeft = (12 + depth * 16) + 'px';
+        item.title = label;
         if (path === curDir) item.classList.add('current');
         item.textContent = label;
         item.addEventListener('click', function () { bridge.openFolder(path); });
@@ -479,18 +670,46 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
         container.innerHTML = '';
         // 根目錄固定在最頂端
         if (window._baseImgDir) {
-            container.appendChild(makeSidebarItem(window._baseImgDir, '🏠 img', 0, curDir));
+            container.appendChild(makeSidebarItem(window._baseImgDir, '圖庫', 0, curDir));
         }
         (treeData || []).forEach(function (node) {
-            container.appendChild(makeSidebarItem(node.path, '📁 ' + node.name, node.depth + 1, curDir));
+            container.appendChild(makeSidebarItem(node.path, node.name, node.depth + 1, curDir));
         });
+    }
+
+    // === 頁面標題、數量與空資料夾提示 ===
+
+    function updatePageHead() {
+        const crumbs = document.querySelectorAll('.path .breadcrumb');
+        const last = crumbs[crumbs.length - 1];
+        const title = last ? last.textContent : '圖庫';
+        document.getElementById('page-title').textContent = title;
+        document.title = title + ' - Meme Gallery';
+
+        const folderCount = wrap.querySelectorAll('.folderbox:not([data-up])').length;
+        const imgCount = wrap.querySelectorAll('.imgbox').length;
+        const parts = [];
+        if (folderCount) parts.push(folderCount + ' 個資料夾');
+        if (imgCount) parts.push(imgCount + ' 張圖片');
+        document.getElementById('page-meta').textContent = parts.join('，');
+
+        if (!folderCount && !imgCount) {
+            const empty = document.createElement('div');
+            empty.className = 'empty-state';
+            empty.innerHTML = '<p><strong>這個資料夾還沒有圖片。</strong></p>' +
+                '<p>按 Ctrl+V 貼上剪貼簿裡的圖片，或用「LINE 貼圖」下載整組貼圖。</p>';
+            wrap.appendChild(empty);
+        }
+        document.getElementById('search-empty').hidden = true;
     }
 
     window.syncFolderSidebar = function () {
         renderFolderSidebar(window._folderTreeData, getCurrentDir());
+        updatePageHead();
     };
 
     renderFolderSidebar(window._folderTreeData, getCurrentDir());
+    updatePageHead();
 
     // === 搜尋功能 ===
 
@@ -499,15 +718,19 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
 
     function filterImages() {
         const val = searchInput.value.trim().toLowerCase();
-        document.querySelectorAll('.imgbox').forEach(function (box) {
+        let shown = 0;
+        const boxes = document.querySelectorAll('.imgbox');
+        boxes.forEach(function (box) {
             const img = box.querySelector('img');
             const name = img ? img.getAttribute('data-path').split(/[/\\]/).pop().toLowerCase() : '';
             if (!val || name.includes(val)) {
                 box.style.display = '';
+                shown++;
             } else {
                 box.style.display = 'none';
             }
         });
+        document.getElementById('search-empty').hidden = !(val && boxes.length && !shown);
     }
     if (searchInput) {
         searchInput.addEventListener('input', filterImages);
@@ -586,8 +809,10 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
             // 取出 data-value
             const themeClass = li.dataset.value;
 
-            // 移除舊的 theme class
-            document.body.className = "";
+            // 移除舊的 theme class（保留側欄釘選等其他狀態）
+            [...document.body.classList]
+                .filter(c => c.startsWith('theme-'))
+                .forEach(c => document.body.classList.remove(c));
 
             // 如果不是預設，就套用新主題
             if (themeClass) {
@@ -641,6 +866,15 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
     closeBgRemove.addEventListener('click', () => closeBgRemoveModal(true));
     window.addEventListener('click', (event) => {
         if (event.target === bgRemoveModal) closeBgRemoveModal(true);
+    });
+
+    // Esc 關閉開啟中的視窗
+    document.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape') return;
+        if (bgRemoveModal.style.display === 'block') closeBgRemoveModal(true);
+        [modal, document.getElementById('aboutModal')].forEach(function (m) {
+            if (m.style.display === 'block') m.style.display = 'none';
+        });
     });
 
     // === 關於視窗 ===

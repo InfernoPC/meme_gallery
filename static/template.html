@@ -3,41 +3,67 @@
 
 <head>
     <meta charset="utf-8" />
-    <title>APNG WebView</title>
+    <title>Meme Gallery</title>
     <link rel="stylesheet" href="static/style.css">
     <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
     <script>window._folderTreeData = {{folder_tree_json}}; window._baseImgDir = {{base_img_dir_json}};</script>
 </head>
 
 <body class="{{default_theme}}">
+    <!-- SVG 圖示 -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+        <symbol id="i-sidebar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></symbol>
+        <symbol id="i-paste" viewBox="0 0 24 24"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V3h6v1M9 11h6M9 15h4"/></symbol>
+        <symbol id="i-line" viewBox="0 0 24 24"><path d="M12 4c5 0 8.5 3 8.5 6.8 0 4.6-5.4 8-8.5 9.2.4-1 .5-2 .3-2.4C7 17.2 3.5 14.3 3.5 10.8 3.5 7 7 4 12 4z"/><path d="M12 8v5M9.5 11l2.5 2.5 2.5-2.5"/></symbol>
+        <symbol id="i-folder-plus" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10v6M9 13h6"/></symbol>
+        <symbol id="i-reload" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4"/></symbol>
+        <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+        <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></symbol>
+        <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+        <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    </svg>
+
     <div id="folder-sidebar">
         <div id="sidebar-header">資料夾</div>
         <div id="sidebar-hint-top" class="drag-scroll-hint">↑</div>
         <div id="sidebar-tree"></div>
         <div id="sidebar-hint-bottom" class="drag-scroll-hint">↓</div>
     </div>
-    <div id="toolbar">
-        <button id="btnToggleSidebar" title="切換資料夾側欄">☰</button>
-        <button id="btnNewFolder" title="在目前資料夾內建立新的子資料夾">建立資料夾</button>
-        <button id="btnReloadAll" title="重新整理頁面內容">重新載入全部</button>
-        <button id="btnPasteImage" title="將剪貼簿中的圖片儲存至目前資料夾">貼上圖片</button>
-        <button id="btnDownloadLineSticker" title="輸入 LINE 貼圖商店網址，自動下載整組貼圖">下載 Line 貼圖</button>
-        <!-- 可擴充更多按鈕 -->
-        <button id="btnSettings" class="settings-btn">⚙️</button>
-        <button id="btnAbout" title="關於此應用程式">ℹ</button>
 
-    </div>
-    <div id="navbox">
-        <span class="path" data-curr-dir="{{cur_dir}}">{{rel_path}}</span>
-        <div id="searchbox">
-            <input id="searchInput" type="text" placeholder="搜尋圖片..." autocomplete="off" />
-            <span id="clearSearch" title="清空">&#10006;</span>
+    <header id="toolbar">
+        <button id="btnToggleSidebar" class="icon-btn" title="釘選資料夾側欄"><svg><use href="#i-sidebar"/></svg></button>
+        <nav id="navbox">
+            <span class="path" data-curr-dir="{{cur_dir}}">{{rel_path}}</span>
+        </nav>
+        <label id="searchbox">
+            <svg><use href="#i-search"/></svg>
+            <input id="searchInput" type="text" placeholder="搜尋這個資料夾" autocomplete="off" />
+            <span id="clearSearch" title="清空搜尋"><svg><use href="#i-close"/></svg></span>
+        </label>
+        <div class="tool-group">
+            <button id="btnPasteImage" class="tool-btn" title="將剪貼簿中的圖片存到目前資料夾（Ctrl+V）"><svg><use href="#i-paste"/></svg><span>貼上圖片</span></button>
+            <button id="btnDownloadLineSticker" class="tool-btn" title="輸入 LINE 貼圖商店網址，下載整組貼圖"><svg><use href="#i-line"/></svg><span>LINE 貼圖</span></button>
+            <button id="btnNewFolder" class="tool-btn" title="在目前資料夾內建立子資料夾"><svg><use href="#i-folder-plus"/></svg><span>新增資料夾</span></button>
         </div>
-    </div>
-    <div id="wrap">
-        {{folder_tags}}
-        {{img_tags}}
-    </div>
+        <div class="tool-group">
+            <button id="btnReloadAll" class="icon-btn" title="重新整理目前資料夾"><svg><use href="#i-reload"/></svg></button>
+            <button id="btnSettings" class="icon-btn" title="設定"><svg><use href="#i-gear"/></svg></button>
+            <button id="btnAbout" class="icon-btn" title="關於此應用程式"><svg><use href="#i-info"/></svg></button>
+        </div>
+    </header>
+
+    <main id="page">
+        <div id="page-head">
+            <h1 id="page-title"></h1>
+            <p id="page-meta"></p>
+        </div>
+        <div id="wrap">
+            {{folder_tags}}
+            {{img_tags}}
+        </div>
+        <p id="search-empty" hidden>沒有檔名符合的圖片。按 Esc 清空搜尋。</p>
+    </main>
+
     <div id="hint"></div>
     <div id="drag-hint-top" class="drag-scroll-hint main-drag-hint">↑</div>
     <div id="drag-hint-bottom" class="drag-scroll-hint main-drag-hint">↓</div>
@@ -45,49 +71,66 @@
     <!-- 設定視窗 -->
     <div id="configsMenu" class="config">
         <div class="config-content">
-            <span class="close" id="closeSettings">&times;</span>
+            <button class="close" id="closeSettings" title="關閉"><svg><use href="#i-close"/></svg></button>
             <h2>設定</h2>
-            <p>選擇主題：</p>
-            <ul class="options" id="themeOptions">
-                <li data-value="">預設</li>
-                <li data-value="theme-pink">粉紅</li>
-                <li data-value="theme-greenapple">綠蘋果</li>
-                <li data-value="theme-purplepink">紫粉</li>
-                <li data-value="theme-lilac">丁香紫</li>
-                <li data-value="theme-deepblue">深藍</li>
+            <h3>主題</h3>
+            <ul class="options theme-options" id="themeOptions">
+                <li data-value=""><span class="swatch theme-default"></span>預設</li>
+                <li data-value="theme-pink"><span class="swatch theme-pink"></span>粉紅</li>
+                <li data-value="theme-greenapple"><span class="swatch theme-greenapple"></span>綠蘋果</li>
+                <li data-value="theme-purplepink"><span class="swatch theme-purplepink"></span>紫粉</li>
+                <li data-value="theme-lilac"><span class="swatch theme-lilac"></span>丁香紫</li>
+                <li data-value="theme-deepblue"><span class="swatch theme-deepblue"></span>深藍</li>
             </ul>
-            <p style="margin-top:16px;">資料夾樹狀層數（1–5）：</p>
-            <ul class="options" id="depthOptions">
-                <li data-value="1">1 層</li>
-                <li data-value="2">2 層</li>
-                <li data-value="3">3 層</li>
-                <li data-value="4">4 層</li>
-                <li data-value="5">5 層</li>
+            <h3>側欄顯示的資料夾層數</h3>
+            <ul class="options depth-options" id="depthOptions">
+                <li data-value="1">1</li>
+                <li data-value="2">2</li>
+                <li data-value="3">3</li>
+                <li data-value="4">4</li>
+                <li data-value="5">5</li>
             </ul>
             <!-- 其他設定選項可以放在這裡。 -->
         </div>
     </div>
+    <!-- 通用對話框（輸入 / 確認） -->
+    <div id="dialogModal" class="config">
+        <form class="config-content dialog" id="dialogForm" autocomplete="off" novalidate>
+            <div id="dialogPreview" hidden><img alt="" /></div>
+            <h2 id="dialogTitle"></h2>
+            <p id="dialogMessage"></p>
+            <div id="dialogField">
+                <input id="dialogInput" type="text" spellcheck="false" />
+                <span id="dialogSuffix"></span>
+            </div>
+            <p id="dialogError" role="alert"></p>
+            <div class="dialog-actions">
+                <button type="button" id="dialogCancel">取消</button>
+                <button type="submit" id="dialogOk">確定</button>
+            </div>
+        </form>
+    </div>
     <!-- 去背預覽視窗 -->
     <div id="bgRemoveModal" class="config">
         <div class="config-content">
-            <span class="close" id="closeBgRemove">&times;</span>
+            <button class="close" id="closeBgRemove" title="關閉"><svg><use href="#i-close"/></svg></button>
             <h2>去背預覽</h2>
             <div id="bgRemovePreviewWrap">
                 <img id="bgRemovePreviewImg" src="" alt="去背預覽" />
             </div>
+            <p class="modal-note">套用後會覆寫原圖。</p>
             <div class="bg-remove-actions">
                 <button id="bgRemoveCancelBtn">取消</button>
-                <button id="bgRemoveOkBtn">確認套用</button>
+                <button id="bgRemoveOkBtn">套用去背</button>
             </div>
         </div>
     </div>
     <!-- 關於視窗 -->
     <div id="aboutModal" class="config">
         <div class="config-content">
-            <span class="close" id="closeAbout">&times;</span>
+            <button class="close" id="closeAbout" title="關閉"><svg><use href="#i-close"/></svg></button>
             <h2>關於</h2>
-            <p id="aboutVersion" style="margin-bottom:12px;font-weight:bold;"></p>
-            <hr style="border:none;border-top:1px solid var(--config-border-color);margin:0 0 12px 0;">
+            <p id="aboutVersion"></p>
             <div id="changelogContent" class="changelog-content"></div>
         </div>
     </div>

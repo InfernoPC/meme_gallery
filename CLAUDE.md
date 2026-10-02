@@ -61,9 +61,9 @@ main.py 透過替換 `static/template.html` 中的佔位符產生 HTML：
 4. 使用 `self.showHint(msg, 'info'|'error', timeout)` 顯示通知
 
 ### 新增主題
-1. 在 `static/theme/` 建立 CSS 檔案（參考 base.css 的變數模式）
+1. 在 `static/theme/` 建立 CSS 檔案，定義 base.css 註解中列出的語意 token（`--bg`、`--surface`、`--accent` 等）
 2. 在 `static/style.css` 中匯入
-3. 在 template.html 設定選單中新增 `<li data-value="theme-name">` 選項
+3. 在 template.html 設定選單中新增 `<li data-value="theme-name"><span class="swatch theme-name"></span>名稱</li>` 選項（色票會直接讀取該主題的 token）
 
 ## 重要限制
 

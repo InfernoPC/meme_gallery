@@ -75,8 +75,8 @@ def main():
       parent_path = os.path.dirname(cur_dir)
       folder_tags += f'''
         <div class="folderbox" data-folder="{parent_path}" data-up="1">
-          <div class="foldericon">⬆️</div>
-          <div class="foldername">回上層</div>
+          <div class="foldericon is-up"></div>
+          <div class="foldername">回上一層</div>
         </div>'''
 
     items = os.listdir(cur_dir)
@@ -94,18 +94,19 @@ def main():
         first_img_url = file_url_with_cache_bust(first_img)
         folder_icon_html = f'''
           <div class="foldericon">
-            📁
-            <img src="{first_img_url}" class="folderthumb" loading="lazy" />
+            <img src="{first_img_url}" class="folderthumb" loading="lazy" draggable="false" />
           </div>'''
       else:
-        folder_icon_html = '<div class="foldericon">📁</div>'
+        folder_icon_html = '<div class="foldericon is-empty"></div>'
 
       folder_tags += f'''
         <div class="folderbox" data-folder="{folder_path}" draggable="true">
           {folder_icon_html}
-          <div class="foldername">{folder}</div>
+          <div class="foldername" title="{folder}">{folder}</div>
         </div>'''
-    return folder_tags
+    if not folder_tags:
+      return ''
+    return f'<section class="folder-shelf">{folder_tags}</section>'
 
   def build_img_tags():
     items = os.listdir(cur_dir)
@@ -117,15 +118,17 @@ def main():
       furl = file_url_with_cache_bust(fpath)
       ext = os.path.splitext(fname)[1].lower()
       loop_attr = ' loop' if ext in ['.gif', '.apng'] else ''
-      img_tags += f'<div class="imgbox"><img src="{furl}" data-path="{fpath}" alt="{fname}"{loop_attr} loading="lazy" draggable="true" /><div class="imgname">{fname}</div></div>'
-    return img_tags
+      img_tags += f'<div class="imgbox"><img src="{furl}" data-path="{fpath}" alt="{fname}"{loop_attr} loading="lazy" draggable="true" /><div class="imgname" title="{fname}">{fname}</div></div>'
+    if not img_tags:
+      return ''
+    return f'<section class="img-grid">{img_tags}</section>'
 
   def build_breadcrumb():
     rel_parts = []
     cur = cur_dir
     while True:
       if os.path.normpath(cur) == os.path.normpath(base_img_dir):
-        rel_parts.append(('img', base_img_dir))
+        rel_parts.append(('圖庫', base_img_dir))
         break
       rel_parts.append((os.path.basename(cur), cur))
       cur = os.path.dirname(cur)
