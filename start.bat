@@ -47,18 +47,28 @@ if errorlevel 1 (
   goto :SKIP_UPDATE
 )
 
-REM Compare local HEAD with remote
-for /f "delims=" %%A in ('git rev-parse HEAD') do set "LOCAL_HEAD=%%A"
-for /f "delims=" %%A in ('git rev-parse origin/main') do set "REMOTE_HEAD=%%A"
+REM Only prompt when remote has commits that local does not
+REM (local commits not yet pushed should not trigger an update prompt)
+set "BEHIND=0"
+for /f %%A in ('git rev-list --count HEAD..origin/main 2^>nul') do set "BEHIND=%%A"
 
-if "%LOCAL_HEAD%"=="%REMOTE_HEAD%" (
+if "%BEHIND%"=="0" (
   echo [Update] Already up to date.
   popd
   goto :SKIP_UPDATE
 )
 
+REM Read VERSION from local and remote version.py for display
+set "LOCAL_VER="
+set "REMOTE_VER="
+for /f tokens^=2^ delims^=^" %%A in ('type version.py 2^>nul') do set "LOCAL_VER=%%A"
+for /f tokens^=2^ delims^=^" %%A in ('git show origin/main:version.py 2^>nul') do set "REMOTE_VER=%%A"
+
+set "VER_INFO="
+if defined LOCAL_VER if defined REMOTE_VER set "VER_INFO= (!LOCAL_VER! -> !REMOTE_VER!)"
+
 echo.
-echo [Update] New version available!
+echo [Update] New version available!VER_INFO!
 set "UPDATE_CHOICE=N"
 set /p "UPDATE_CHOICE=Update now? [Y/N, default N]: "
 if /i not "%UPDATE_CHOICE%"=="Y" (
