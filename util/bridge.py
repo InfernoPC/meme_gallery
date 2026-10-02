@@ -5,8 +5,12 @@ CONFIG_FILE = "config.json"
 class Bridge(QObject):
     @pyqtSlot(result=str)
     def getAppVersion(self):
-        from version import VERSION
-        return VERSION
+        # slot 內未處理的例外會讓 PyQt6 直接終止程式，讀不到版本時回傳提示文字
+        try:
+            from version import VERSION
+            return VERSION
+        except Exception:
+            return '（無法讀取版本）'
 
     @pyqtSlot(result=str)
     def getChangelog(self):
