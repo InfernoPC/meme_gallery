@@ -255,6 +255,73 @@ class Bridge(QObject):
         import os
         self._pending_bg_removal.pop(os.path.abspath(file_path), None)
 
+    def _outline_target(self, file_path):
+        """回傳圖庫內的絕對路徑；不在 img/ 內或檔案不存在時回傳 None。"""
+        import os
+        from util import outline
+        abs_path = os.path.abspath(file_path)
+        root = os.path.abspath(outline.IMG_ROOT)
+        try:
+            if os.path.normpath(os.path.commonpath([abs_path, root])) != os.path.normpath(root):
+                return None
+        except ValueError:
+            return None
+        return abs_path if os.path.isfile(abs_path) else None
+
+    @pyqtSlot(str)
+    def addWhiteOutline(self, file_path):
+        # 與批次工具 tools/add_white_outline.py 共用 util/outline.py：同樣的偵測、參數、備份與冪等
+        import os
+        from util import outline
+        abs_path = self._outline_target(file_path)
+        if not abs_path:
+            self.showHint('[補白邊 Error] 只能處理圖庫內的圖片', 'error')
+            return
+        try:
+            manifest = outline.load_manifest()
+            status, info = outline.process_file(abs_path, manifest)
+            if status == 'ok':
+                outline.save_manifest(manifest)
+        except Exception as e:
+            self.showHint(f'[補白邊 Error] {e}', 'error')
+            return
+        if status == 'ok':
+            self.reload_func(os.path.dirname(abs_path))
+            self.showHint('已補白邊（原圖已備份，可用右鍵「還原原圖」復原）', 'info')
+        else:
+            self.showHint(outline.STATUS_MESSAGES.get(status, '沒有處理這張圖片'), 'info', 3000)
+
+    @pyqtSlot(str, result=bool)
+    def hasOutlineBackup(self, file_path):
+        from util import outline
+        abs_path = self._outline_target(file_path)
+        if not abs_path:
+            return False
+        try:
+            return outline.backup_for(abs_path, outline.load_manifest()) is not None
+        except Exception:
+            return False
+
+    @pyqtSlot(str)
+    def restoreOutlineOriginal(self, file_path):
+        import os
+        from util import outline
+        abs_path = self._outline_target(file_path)
+        if not abs_path:
+            self.showHint('[還原原圖 Error] 只能處理圖庫內的圖片', 'error')
+            return
+        try:
+            manifest = outline.load_manifest()
+            if not outline.restore_file(abs_path, manifest):
+                self.showHint('找不到這張圖片的備份', 'error')
+                return
+            outline.save_manifest(manifest)
+        except Exception as e:
+            self.showHint(f'[還原原圖 Error] {e}', 'error')
+            return
+        self.reload_func(os.path.dirname(abs_path))
+        self.showHint('已還原原圖', 'info')
+
     @pyqtSlot(str, str)
     def saveConfig(self, key, value):
         self.config[key] = value

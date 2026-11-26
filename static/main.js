@@ -301,66 +301,90 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
             const dotIdx = oldName.lastIndexOf('.');
             const base = dotIdx > 0 ? oldName.slice(0, dotIdx) : oldName;
             const ext = dotIdx > 0 ? oldName.slice(dotIdx) : '';
-            createContextMenu([
-                {
-                    label: '開啟圖片',
-                    action: function () { bridge.openFile(oldPath); }
-                },
-                {
-                    label: '開啟所在位置',
-                    action: function () { bridge.openInExplorer(oldPath); }
-                },
-                { separator: true },
-                {
-                    label: '去背',
-                    action: function () {
-                        bridge.previewRemoveBackground(oldPath, function (resultStr) {
-                            let result = null;
-                            try { result = JSON.parse(resultStr); } catch (e) { /* noop */ }
-                            if (!result) {
-                                showHint('去背失敗', 'error');
-                                return;
-                            }
-                            if (result.status === 'ok') {
-                                openBgRemovePreview(oldPath, result.preview);
-                            } else {
-                                showHint(result.message || '去背失敗', 'error');
-                            }
-                        });
+            // 先問 Python 這張有沒有補白邊前的備份，有才顯示「還原原圖」
+            bridge.hasOutlineBackup(oldPath, function (hasBackup) {
+                const outlineItems = [
+                    {
+                        label: '補白邊',
+                        action: function () { bridge.addWhiteOutline(oldPath); }
                     }
-                },
-                { separator: true },
-                {
-                    label: '變更名稱',
-                    action: async function () {
-                        const input = await showPrompt({
-                            title: '變更名稱',
-                            value: base,
-                            suffix: ext,
-                            okText: '變更名稱',
-                            image: img.src,
-                            validate: validateName
-                        });
-                        if (input && input !== base) {
-                            bridge.renameFile(oldPath, input + ext);
+                ];
+                if (hasBackup) {
+                    outlineItems.push({
+                        label: '還原原圖',
+                        action: async function () {
+                            const ok = await showConfirm({
+                                title: '還原原圖',
+                                message: `「<em>${_escapeHtml(oldName)}</em>」會換回補白邊之前的原圖。`,
+                                okText: '還原',
+                                image: img.src
+                            });
+                            if (ok) bridge.restoreOutlineOriginal(oldPath);
+                        }
+                    });
+                }
+                createContextMenu([
+                    {
+                        label: '開啟圖片',
+                        action: function () { bridge.openFile(oldPath); }
+                    },
+                    {
+                        label: '開啟所在位置',
+                        action: function () { bridge.openInExplorer(oldPath); }
+                    },
+                    { separator: true },
+                    {
+                        label: '去背',
+                        action: function () {
+                            bridge.previewRemoveBackground(oldPath, function (resultStr) {
+                                let result = null;
+                                try { result = JSON.parse(resultStr); } catch (e) { /* noop */ }
+                                if (!result) {
+                                    showHint('去背失敗', 'error');
+                                    return;
+                                }
+                                if (result.status === 'ok') {
+                                    openBgRemovePreview(oldPath, result.preview);
+                                } else {
+                                    showHint(result.message || '去背失敗', 'error');
+                                }
+                            });
+                        }
+                    },
+                    ...outlineItems,
+                    { separator: true },
+                    {
+                        label: '變更名稱',
+                        action: async function () {
+                            const input = await showPrompt({
+                                title: '變更名稱',
+                                value: base,
+                                suffix: ext,
+                                okText: '變更名稱',
+                                image: img.src,
+                                validate: validateName
+                            });
+                            if (input && input !== base) {
+                                bridge.renameFile(oldPath, input + ext);
+                            }
+                        }
+                    },
+                    {
+                        label: '刪除圖片',
+                        danger: true,
+                        action: async function () {
+                            const ok = await showConfirm({
+                                title: '刪除圖片',
+                                message: `「<em>${_escapeHtml(oldName)}</em>」會被永久刪除，無法復原。`,
+                                okText: '刪除',
+                                image: img.src,
+                                danger: true
+                            });
+                            if (ok) bridge.deleteFile(oldPath);
                         }
                     }
-                },
-                {
-                    label: '刪除圖片',
-                    danger: true,
-                    action: async function () {
-                        const ok = await showConfirm({
-                            title: '刪除圖片',
-                            message: `「<em>${_escapeHtml(oldName)}</em>」會被永久刪除，無法復原。`,
-                            okText: '刪除',
-                            image: img.src,
-                            danger: true
-                        });
-                        if (ok) bridge.deleteFile(oldPath);
-                    }
-                }
-            ], e.clientX, e.clientY);
+                ], e.clientX, e.clientY);
+            });
             return;
         }
 

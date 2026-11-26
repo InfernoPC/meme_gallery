@@ -192,6 +192,13 @@ def classify(path):
     """回傳 (status, rgba 或 None, stats)。status 為 'needs' 或 STATUS_MESSAGES 中的跳過原因。"""
     ext = os.path.splitext(path)[1].lower()
     if ext not in SUPPORTED_EXTS:
+        if ext == '.gif':
+            try:
+                with Image.open(path) as g:
+                    if getattr(g, 'n_frames', 1) > 1:
+                        return 'animated', None, {}
+            except Exception:
+                pass
         return 'unsupported_format', None, {}
     try:
         im = Image.open(path)
