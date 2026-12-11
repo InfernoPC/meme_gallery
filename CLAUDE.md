@@ -74,6 +74,12 @@ main.py 透過替換 `static/template.html` 中的佔位符產生 HTML：
 - 註解與 UI 文字使用繁體中文
 - 路徑處理使用 `os.path` 以確保跨平台相容性
 
+## commit 身分
+
+- **作者用 Tim 的個人身分**：`Tim Chen <inferno6562@gmail.com>`，以 repo 本地設定（`git config --local user.name` / `user.email`）指定。這是個人 GitHub 專案（InfernoPC/meme_gallery），不使用公司的 ieiworld.com email；global 設定是公司 email，所以 commit 前請確認本地設定仍在。
+- **每個 commit 都要加 Erica 為共同作者**：訊息最後加上 trailer `Co-authored-by: Erica <ericayao@gmail.com>`（與其他 trailer，例如 Claude 的 Co-Authored-By 並列）。Erica 是這個專案的原作者，要掛名共同作者。
+- 已經 push 的歷史不改寫；身分或 trailer 有誤時，只能修正還沒 push 的 commit。
+
 ## 版本管理
 
 每次 git commit 前，若有功能新增或修正，須同步更新以下兩個檔案：
