@@ -77,7 +77,7 @@ main.py 透過替換 `static/template.html` 中的佔位符產生 HTML：
 ## commit 身分
 
 - **作者用 Tim 的個人身分**：`Tim Chen <inferno6562@gmail.com>`，以 repo 本地設定（`git config --local user.name` / `user.email`）指定。這是個人 GitHub 專案（InfernoPC/meme_gallery），不使用公司的 ieiworld.com email；global 設定是公司 email，所以 commit 前請確認本地設定仍在。
-- **每個 commit 都要加 Erica 為共同作者**：訊息最後加上 trailer `Co-authored-by: Erica <ericayao@gmail.com>`（與其他 trailer，例如 Claude 的 Co-Authored-By 並列）。Erica 是這個專案的原作者，要掛名共同作者。
+- **只有實作 epic #10 的 commit 才加 Erica 為共同作者**：epic #10 是移植 Erica fork 版功能（GitHub issue #1～#9），實作這些 issue 的 commit 在訊息最後加上 trailer `Co-authored-by: Erica <ericayao@gmail.com>`（與其他 trailer，例如 Claude 的 Co-Authored-By 並列），因為那些功能是她原創的；其他 commit（例如 Tim 自己的新功能「補白邊」、文件修改）不加。（2026-12-11 Tim 更正：先前寫成「每個 commit 都要加」是錯的。）
 - 已經 push 的歷史不改寫；身分或 trailer 有誤時，只能修正還沒 push 的 commit。
 
 ## 版本管理
