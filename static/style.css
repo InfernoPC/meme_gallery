@@ -821,6 +821,48 @@ svg {
     justify-content: center;
 }
 
+.two-col-options {
+    grid-template-columns: repeat(2, 1fr);
+}
+
+.two-col-options li {
+    justify-content: center;
+}
+
+.setting-field {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 8px;
+}
+
+.setting-field[hidden] {
+    display: none;
+}
+
+.setting-field label {
+    font-size: 13px;
+    color: var(--ink-soft);
+    white-space: nowrap;
+}
+
+.setting-field input {
+    flex: 1;
+    min-width: 0;
+    height: 34px;
+    padding: 0 10px;
+    border-radius: var(--r-sm);
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--ink);
+    font-size: 14px;
+    outline: none;
+}
+
+.setting-field input:focus {
+    border-color: var(--accent);
+}
+
 /* 色票：套上該主題 class，直接讀該主題的 token */
 .swatch {
     width: 22px;

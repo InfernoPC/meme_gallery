@@ -844,11 +844,27 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
         });
     }
 
+    function loadOllamaConfig() {
+        bridge.loadConfig('ollamaNaming', function (val) {
+            const enabled = val === 'true' ? 'true' : 'false';
+            document.querySelectorAll('#ollamaNamingOptions li').forEach(function (li) {
+                li.classList.toggle('active', li.dataset.value === enabled);
+            });
+            const row = document.getElementById('ollamaModelRow');
+            if (row) row.hidden = enabled !== 'true';
+        });
+        bridge.loadConfig('ollamaModel', function (val) {
+            const input = document.getElementById('ollamaModelInput');
+            if (input) input.value = val || 'qwen3.5:9b';
+        });
+    }
+
     // 打開設定視窗
     btnSettings.addEventListener("click", () => {
         modal.style.display = "block";
         loadConfig();
         loadDepthConfig();
+        loadOllamaConfig();
     });
 
     function loadConfig() {
@@ -910,6 +926,25 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
             bridge.openFolder(getCurrentDir());
         });
     });
+
+    document.querySelectorAll('#ollamaNamingOptions li').forEach(function (li) {
+        li.addEventListener('click', function () {
+            document.querySelectorAll('#ollamaNamingOptions li').forEach(l => l.classList.remove('active'));
+            li.classList.add('active');
+            bridge.saveConfig('ollamaNaming', li.dataset.value);
+            const row = document.getElementById('ollamaModelRow');
+            if (row) row.hidden = li.dataset.value !== 'true';
+        });
+    });
+
+    const ollamaModelInput = document.getElementById('ollamaModelInput');
+    if (ollamaModelInput) {
+        ollamaModelInput.addEventListener('change', function () {
+            const val = ollamaModelInput.value.trim() || 'qwen3.5:9b';
+            ollamaModelInput.value = val;
+            bridge.saveConfig('ollamaModel', val);
+        });
+    }
 
     // === 去背預覽視窗 ===
     const bgRemoveModal = document.getElementById('bgRemoveModal');

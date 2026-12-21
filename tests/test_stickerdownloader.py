@@ -1,5 +1,5 @@
 import unittest
-from util.stickerdownloader import extract_product_id, parse_product_meta
+from util.stickerdownloader import extract_product_id, parse_product_meta, sanitize_sticker_name
 
 
 class TestStickerDownloaderMeta(unittest.TestCase):
@@ -64,6 +64,22 @@ class TestStickerDownloaderMeta(unittest.TestCase):
             urls,
             ["https://stickershop.line-scdn.net/stickershop/v1/sticker/42/android/sticker_popup.png"],
         )
+
+
+class TestSanitizeStickerName(unittest.TestCase):
+    def test_chinese_and_alnum(self):
+        self.assertEqual(sanitize_sticker_name("「收到！」 OK~ 123"), "收到OK123")
+
+    def test_truncates_to_15_chars(self):
+        self.assertEqual(sanitize_sticker_name("一二三四五六七八九十一二三四五六七八"), "一二三四五六七八九十一二三四五")
+
+    def test_windows_reserved_names_rejected(self):
+        for name in ("CON", "con", "NUL", "PRN", "AUX", "COM1", "com9", "LPT1", "lpt9"):
+            self.assertEqual(sanitize_sticker_name(name), "", f"Expected empty for {name}")
+
+    def test_empty_or_punctuation_only(self):
+        self.assertEqual(sanitize_sticker_name(""), "")
+        self.assertEqual(sanitize_sticker_name("   !!!???...  "), "")
 
 
 if __name__ == "__main__":

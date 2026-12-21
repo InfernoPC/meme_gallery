@@ -29,14 +29,18 @@ class Bridge(QObject):
 
     @pyqtSlot(str, str)
     def downloadLineSticker(self, url, target_folder):
-        from util.stickerdownloader import StickerDownloader
+        from util.stickerdownloader import StickerDownloader, DEFAULT_OLLAMA_MODEL
         from PyQt6.QtCore import QThread
         if self._downloading:
             self.showHint('[Line 貼圖] 已有下載正在進行中', 'info')
             return
+        use_ollama = self.config.get('ollamaNaming') == 'true'
+        ollama_model = (self.config.get('ollamaModel') or '').strip() or DEFAULT_OLLAMA_MODEL
         self._downloading = True
         self._dl_thread = QThread()
-        self._dl_worker = StickerDownloader(url, target_folder)
+        self._dl_worker = StickerDownloader(
+            url, target_folder, use_ollama=use_ollama, ollama_model=ollama_model
+        )
         self._dl_worker.moveToThread(self._dl_thread)
         self._dl_thread.started.connect(self._dl_worker.run)
         self._dl_worker.progress.connect(self.showHint)
