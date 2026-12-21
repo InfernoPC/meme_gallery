@@ -4,13 +4,38 @@ from PyQt6.QtCore import QUrl
 from PyQt6.QtGui import QIcon
 from PyQt6.QtWebEngineWidgets import QWebEngineView
 from PyQt6.QtWebChannel import QWebChannel
-import sys, os, json
+import sys, os, json, traceback
 import pathlib
-sys.path.append(os.path.dirname(__file__))
+from datetime import datetime
+
+PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
+ERROR_LOG_FILE = os.path.join(PROJECT_ROOT, 'error.log')
+sys.path.append(PROJECT_ROOT)
 
 from util.bridge import Bridge
 
 EXTS = ('.png', '.apng', '.gif', '.jpg', '.jpeg', '.webp')
+
+
+def _excepthook(exc_type, exc_value, exc_tb):
+  # 捕捉未處理例外（含 PyQt6 slot 內例外），寫入專案根目錄 error.log，避免程式直接結束
+  timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+  formatted = ''.join(traceback.format_exception(exc_type, exc_value, exc_tb))
+  entry = f'[{timestamp}]\n{formatted}\n'
+  try:
+    with open(ERROR_LOG_FILE, 'a', encoding='utf-8') as f:
+      f.write(entry)
+  except OSError:
+    pass
+  if sys.stderr is not None:
+    try:
+      sys.stderr.write(entry)
+      sys.stderr.flush()
+    except OSError:
+      pass
+
+
+sys.excepthook = _excepthook
 
 def file_url_with_cache_bust(fpath):
   # QWebEngineView 會依 URL 快取已解碼的圖片資源，檔案內容被覆寫（例如去背）但路徑不變時
@@ -44,9 +69,20 @@ def build_folder_tree(path, depth, base_dir, current_depth=0):
   return result
 
 def main():
-  app = QApplication(sys.argv)
+  # Windows 工作列顯示自訂圖示，需在建立 QApplication 前設定 AppUserModelID
+  if sys.platform == 'win32':
+    try:
+      import ctypes
+      ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('InfernoPC.MemeGallery')
+    except Exception:
+      pass
 
-  base_img_dir = os.path.join(os.path.dirname(__file__), 'img')
+  app = QApplication(sys.argv)
+  icon_path = os.path.join(PROJECT_ROOT, 'favicon.ico')
+  app_icon = QIcon(icon_path)
+  app.setWindowIcon(app_icon)
+
+  base_img_dir = os.path.join(PROJECT_ROOT, 'img')
   cur_dir = base_img_dir
   if len(sys.argv) > 1:
     arg_path = sys.argv[1]
@@ -59,7 +95,7 @@ def main():
 
   view = QWebEngineView()
   view.setWindowTitle("Meme Gallery")
-  view.setWindowIcon(QIcon('favicon.ico'))
+  view.setWindowIcon(app_icon)
 
   # 快取模板（只讀一次）
   template_path = pathlib.Path(__file__).parent / 'static' / 'template.html'

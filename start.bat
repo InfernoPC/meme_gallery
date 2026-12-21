@@ -5,6 +5,8 @@ chcp 65001 >nul
 set "SCRIPT_DIR=%~dp0"
 set "PYTHON=python"
 set "REPO_URL=https://github.com/InfernoPC/meme_gallery.git"
+set "CONSOLE_MODE=0"
+if /i "%~1"=="--console" set "CONSOLE_MODE=1"
 
 REM === Check for updates ===
 where git >nul 2>nul
@@ -15,8 +17,9 @@ pushd "%SCRIPT_DIR%"
 REM If no .git, ask to initialize for auto-update
 if not exist "%SCRIPT_DIR%.git" (
   echo [Update] No Git version control detected.
+  echo [Update] Note: Initializing Git will reset tracked files to origin/main.
   set "INIT_CHOICE=N"
-  set /p "INIT_CHOICE=Initialize Git for auto-update? [Y/N, default N]: "
+  set /p "INIT_CHOICE=Initialize Git and overwrite tracked files for auto-update? [Y/N, default N]: "
   if /i not "!INIT_CHOICE!"=="Y" (
     popd
     goto :SKIP_UPDATE
@@ -77,6 +80,43 @@ if /i not "%UPDATE_CHOICE%"=="Y" (
   goto :SKIP_UPDATE
 )
 
+REM Check for local uncommitted tracked changes or unpushed commits before updating
+set "HAS_LOCAL_CHANGES=0"
+set "AHEAD=0"
+for /f %%A in ('git rev-list --count origin/main..HEAD 2^>nul') do set "AHEAD=%%A"
+for /f "delims=" %%A in ('git status --porcelain --untracked-files=no 2^>nul') do set "HAS_LOCAL_CHANGES=1"
+
+if "!HAS_LOCAL_CHANGES!"=="1" goto :PROMPT_LOCAL_RESET
+if not "!AHEAD!"=="0" goto :PROMPT_LOCAL_RESET
+goto :DO_FF_PULL
+
+:PROMPT_LOCAL_RESET
+echo.
+echo [Update] Local modifications detected:
+if "!HAS_LOCAL_CHANGES!"=="1" (
+  call git status --short --untracked-files=no
+)
+if not "!AHEAD!"=="0" (
+  echo   - !AHEAD! local commit^(s^) not on origin/main
+)
+set "RESET_CHOICE=N"
+set /p "RESET_CHOICE=Reset and overwrite local changes to update? [Y/N, default N]: "
+if /i not "!RESET_CHOICE!"=="Y" (
+  echo [Update] Kept local changes, skipping update.
+  popd
+  goto :SKIP_UPDATE
+)
+echo [Update] Resetting to origin/main...
+call git reset --hard origin/main
+if errorlevel 1 (
+  echo [Update] Reset failed, continuing with current version.
+) else (
+  echo [Update] Update successful!
+)
+popd
+goto :SKIP_UPDATE
+
+:DO_FF_PULL
 echo [Update] Updating...
 call git pull --ff-only origin main
 if errorlevel 1 (
@@ -145,7 +185,11 @@ if %INSTALL_REQ%==1 (
 )
 
 echo [Info] Starting application...
-start "" "%SCRIPT_DIR%.venv\Scripts\pythonw.exe" "%SCRIPT_DIR%main.py"
+if "%CONSOLE_MODE%"=="1" (
+  "%SCRIPT_DIR%.venv\Scripts\python.exe" "%SCRIPT_DIR%main.py"
+) else (
+  start "" "%SCRIPT_DIR%.venv\Scripts\pythonw.exe" "%SCRIPT_DIR%main.py"
+)
 
 endlocal
 exit /b

@@ -22,7 +22,7 @@
 
 1. **安裝 Python 3.8+**
 2. **執行主程式**  
-  直接雙擊或執行 `start.bat`，即可啟動 Meme Gallery。
+  直接雙擊或執行 `start.bat`，即可無黑框啟動 Meme Gallery（若需保留主控台除錯，可執行 `start.bat --console`）。
 
 ---
 

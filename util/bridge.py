@@ -1,6 +1,8 @@
 from PyQt6.QtCore import QObject, pyqtSlot
 import json, os
-CONFIG_FILE = "config.json"
+
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CONFIG_FILE = os.path.join(PROJECT_ROOT, "config.json")
 
 class Bridge(QObject):
     @pyqtSlot(result=str)

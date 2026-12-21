@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.8.1 (2026-12-21)
+### 修正
+- `util/bridge.py` 的 `CONFIG_FILE` 與 `main.py` 的 `favicon.ico`／`img/` 改以專案根目錄絕對路徑定位，從其他工作目錄啟動時設定檔與圖示不再找錯位置（原作：Erica）
+- `main.py` 設定全域 `sys.excepthook`，將未處理例外（含 PyQt6 slot 內例外）附時間戳記寫入專案根目錄的 `error.log`，不直接中止程式（原作：Erica）
+- Windows 上設定 `SetCurrentProcessExplicitAppUserModelID` 並同時套用 app 與視窗圖示，讓工作列正確顯示自訂圖示（原作：Erica）
+- `start.bat` 保留無黑框啟動並支援 `start.bat --console` 除錯模式；自動更新偵測到本機未 commit 修改或未推送 commit 時會先列出並詢問是否覆蓋，選否時保留本機修改並照常啟動（原作：Erica）
+
 ## 1.8.0 (2026-11-26)
 ### 新增
 - 新增批次補白邊工具 `tools/add_white_outline.py`：Teams 改深色背景後，黑色線稿與黑字直接畫在透明背景上的貼圖看不清楚，替這類貼圖在圖案與文字外圍加一圈白邊（寬度約為長邊的 2.2%，外緣稍微柔化，擴張後被包住的小透明洞一併填白）
