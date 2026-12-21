@@ -1103,6 +1103,15 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
         });
     }
 
+    function loadFontSizeConfig() {
+        bridge.loadConfig('fontSize', function (val) {
+            const cur = (val === '18' || val === '20') ? val : '16';
+            document.querySelectorAll('#fontSizeOptions li').forEach(function (li) {
+                li.classList.toggle('active', li.dataset.value === cur);
+            });
+        });
+    }
+
     // 打開設定視窗
     btnSettings.addEventListener("click", () => {
         modal.style.display = "block";
@@ -1111,6 +1120,7 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
         loadOllamaConfig();
         loadClickConfig();
         loadFolderSortConfig();
+        loadFontSizeConfig();
     });
 
     function loadConfig() {
@@ -1216,6 +1226,16 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
             li.classList.add('active');
             bridge.saveConfig('folderSort', li.dataset.value);
             bridge.openFolder(getCurrentDir());
+        });
+    });
+
+    document.querySelectorAll('#fontSizeOptions li').forEach(function (li) {
+        li.addEventListener('click', function () {
+            document.querySelectorAll('#fontSizeOptions li').forEach(l => l.classList.remove('active'));
+            li.classList.add('active');
+            const sz = li.dataset.value;
+            document.documentElement.style.fontSize = sz + 'px';
+            bridge.saveConfig('fontSize', sz);
         });
     });
 

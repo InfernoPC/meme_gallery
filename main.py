@@ -231,11 +231,15 @@ def main():
 
     if first_load:
       first_load = False
+      font_size = bridge.loadConfig('fontSize')
+      if font_size not in ('16', '18', '20'):
+        font_size = '16'
       html = html_tpl.replace('{{folder_tags}}', folder_tags) \
         .replace('{{img_tags}}', img_tags) \
         .replace('{{rel_path}}', breadcrumb) \
         .replace('{{cur_dir}}', os.path.abspath(cur_dir)) \
         .replace('{{default_theme}}', default_theme) \
+        .replace('{{font_size}}', font_size) \
         .replace('{{folder_tree_json}}', tree_json) \
         .replace('{{base_img_dir_json}}', base_img_dir_json)
       project_root = pathlib.Path(__file__).parent
