@@ -342,6 +342,7 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
     wrap.addEventListener('dblclick', function (e) {
         const box = e.target.closest('.folderbox');
         if (box) {
+            if (_isSearchMode && _lastSearchQuery) _navigatingFromSearch = true;
             bridge.openFolder(box.getAttribute('data-folder'));
         }
     });
@@ -399,6 +400,18 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
                         label: '複製為 GIF（貼到 Teams／LINE 也會動）',
                         action: function () { bridge.copyAsGif(oldPath); }
                     });
+                }
+                if (_isSearchMode) {
+                    const folderPath = img.getAttribute('data-folder');
+                    if (folderPath) {
+                        openGroup.push({
+                            label: '跳到所在資料夾（App 內）',
+                            action: function () {
+                                _navigatingFromSearch = true;
+                                bridge.openFolder(folderPath);
+                            }
+                        });
+                    }
                 }
                 createContextMenu([
                     ...openGroup,
@@ -809,43 +822,145 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
     renderFolderSidebar(window._folderTreeData, getCurrentDir());
     updatePageHead();
 
-    // === 搜尋功能 ===
+    // === 跨資料夾搜尋功能 ===
 
     const searchInput = document.getElementById('searchInput');
     const clearSearch = document.getElementById('clearSearch');
+    const btnBackToSearch = document.getElementById('btnBackToSearch');
+    let _isSearchMode = false;
+    let _lastSearchQuery = '';
+    let _navigatingFromSearch = false;
+    let _searchSeq = 0;
+    let _searchTimer = null;
 
-    function filterImages() {
-        const val = searchInput.value.trim().toLowerCase();
-        let shown = 0;
-        const boxes = document.querySelectorAll('.imgbox');
-        boxes.forEach(function (box) {
-            const img = box.querySelector('img');
-            const name = img ? img.getAttribute('data-path').split(/[/\\]/).pop().toLowerCase() : '';
-            if (!val || name.includes(val)) {
-                box.style.display = '';
-                shown++;
-            } else {
-                box.style.display = 'none';
-            }
-        });
-        document.getElementById('search-empty').hidden = !(val && boxes.length && !shown);
+    function _escapeAttr(s) {
+        return _escapeHtml(s).replace(/"/g, '&quot;');
     }
+
+    function renderSearchResults(query, data) {
+        const folders = data.folders || [];
+        const images = data.images || [];
+        const truncated = !!data.truncated;
+
+        let html = '';
+        if (folders.length) {
+            let fHtml = '';
+            folders.forEach(function (f) {
+                const iconHtml = f.thumb
+                    ? `<div class="foldericon"><img src="${_escapeAttr(f.thumb)}" class="folderthumb" loading="lazy" draggable="false" /></div>`
+                    : '<div class="foldericon is-empty"></div>';
+                fHtml += `<div class="folderbox" data-folder="${_escapeAttr(f.path)}" draggable="true">${iconHtml}<div class="foldername" title="${_escapeAttr(f.rel)}">${_escapeHtml(f.name)}</div></div>`;
+            });
+            html += `<section class="folder-shelf">${fHtml}</section>`;
+        }
+        if (images.length) {
+            let iHtml = '';
+            images.forEach(function (img) {
+                const animAttr = img.animated ? ' loop data-animated="1"' : '';
+                iHtml += `<div class="imgbox"><span class="img-folder-badge" title="${_escapeAttr(img.relFolder)}">${_escapeHtml(img.folderName)}</span><img src="${_escapeAttr(img.url)}" data-path="${_escapeAttr(img.path)}" data-folder="${_escapeAttr(img.folder)}" alt="${_escapeAttr(img.name)}"${animAttr} loading="lazy" draggable="true" /><div class="imgname" title="${_escapeAttr(img.name)}">${_escapeHtml(img.name)}</div></div>`;
+            });
+            html += `<section class="img-grid">${iHtml}</section>`;
+        }
+
+        wrap.innerHTML = html;
+        document.getElementById('page-title').textContent = `搜尋「${query}」`;
+        document.title = `搜尋「${query}」 - Meme Gallery`;
+        const parts = [];
+        if (folders.length) parts.push(folders.length + ' 個資料夾');
+        if (images.length) parts.push(images.length + ' 張圖片');
+        let meta = parts.join('，');
+        if (truncated) meta += (meta ? '（僅顯示前 500 筆）' : '僅顯示前 500 筆');
+        document.getElementById('page-meta').textContent = meta;
+        document.getElementById('search-empty').hidden = (folders.length + images.length) > 0;
+        if (btnBackToSearch) btnBackToSearch.hidden = true;
+    }
+
+    function runSearch(immediate) {
+        const val = searchInput.value.trim();
+        if (_searchTimer) {
+            clearTimeout(_searchTimer);
+            _searchTimer = null;
+        }
+        if (!val) {
+            _lastSearchQuery = '';
+            if (btnBackToSearch) btnBackToSearch.hidden = true;
+            if (_isSearchMode) {
+                _isSearchMode = false;
+                bridge.openFolder(getCurrentDir());
+            }
+            return;
+        }
+        const exec = function () {
+            const seq = ++_searchSeq;
+            _isSearchMode = true;
+            _lastSearchQuery = val;
+            bridge.searchImages(val, function (jsonStr) {
+                if (seq !== _searchSeq) return;
+                let data = { folders: [], images: [], truncated: false };
+                try { data = JSON.parse(jsonStr); } catch (e) { /* noop */ }
+                renderSearchResults(val, data);
+            });
+        };
+        if (immediate) {
+            exec();
+        } else {
+            _searchTimer = setTimeout(exec, 250);
+        }
+    }
+
+    function returnToSearch() {
+        if (!_lastSearchQuery || _isSearchMode) return;
+        searchInput.value = _lastSearchQuery;
+        if (btnBackToSearch) btnBackToSearch.hidden = true;
+        runSearch(true);
+    }
+
+    window.onFolderLoaded = function () {
+        if (_navigatingFromSearch && _lastSearchQuery) {
+            _navigatingFromSearch = false;
+            _isSearchMode = false;
+            if (searchInput) searchInput.value = '';
+            if (btnBackToSearch) btnBackToSearch.hidden = false;
+        } else {
+            _navigatingFromSearch = false;
+            _isSearchMode = false;
+            _lastSearchQuery = '';
+            if (searchInput) searchInput.value = '';
+            if (btnBackToSearch) btnBackToSearch.hidden = true;
+        }
+    };
+
     if (searchInput) {
-        searchInput.addEventListener('input', filterImages);
+        searchInput.addEventListener('input', function () { runSearch(false); });
         searchInput.addEventListener('keydown', function (e) {
             if (e.key === 'Escape') {
                 searchInput.value = '';
-                filterImages();
+                runSearch(true);
             }
         });
     }
     if (clearSearch) {
         clearSearch.addEventListener('click', function () {
             searchInput.value = '';
-            filterImages();
+            runSearch(true);
             searchInput.focus();
         });
     }
+    if (btnBackToSearch) {
+        btnBackToSearch.addEventListener('click', returnToSearch);
+    }
+    document.addEventListener('keydown', function (e) {
+        if (e.altKey && e.key === 'ArrowLeft' && _lastSearchQuery && !_isSearchMode) {
+            e.preventDefault();
+            returnToSearch();
+        }
+    });
+    document.addEventListener('mouseup', function (e) {
+        if (e.button === 3 && _lastSearchQuery && !_isSearchMode) {
+            e.preventDefault();
+            returnToSearch();
+        }
+    });
 
     // === 設定視窗 ===
 

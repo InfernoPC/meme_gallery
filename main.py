@@ -226,10 +226,10 @@ def main():
         f"document.getElementById('wrap').innerHTML = {json.dumps(wrap_content)};"
         f"document.querySelector('.path').innerHTML = {json.dumps(breadcrumb)};"
         f"document.querySelector('.path').setAttribute('data-curr-dir', {json.dumps(os.path.abspath(cur_dir))});"
-        f"var si = document.getElementById('searchInput'); if (si) si.value = '';"
         f"window._folderTreeData = {tree_json};"
         f"window._baseImgDir = {base_img_dir_json};"
         f"if (window.syncFolderSidebar) window.syncFolderSidebar();"
+        f"if (window.onFolderLoaded) window.onFolderLoaded();"
       )
       view.page().runJavaScript(js)
 

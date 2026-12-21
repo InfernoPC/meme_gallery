@@ -37,7 +37,7 @@
         </nav>
         <label id="searchbox">
             <svg><use href="#i-search"/></svg>
-            <input id="searchInput" type="text" placeholder="搜尋這個資料夾" autocomplete="off" />
+            <input id="searchInput" type="text" placeholder="搜尋所有資料夾與圖片" autocomplete="off" />
             <span id="clearSearch" title="清空搜尋"><svg><use href="#i-close"/></svg></span>
         </label>
         <div class="tool-group">
@@ -54,7 +54,10 @@
 
     <main id="page">
         <div id="page-head">
-            <h1 id="page-title"></h1>
+            <div class="page-head-row">
+                <h1 id="page-title"></h1>
+                <button id="btnBackToSearch" class="back-search-btn" type="button" hidden>↩ 回到搜尋</button>
+            </div>
             <p id="page-meta"></p>
         </div>
         <div id="wrap">

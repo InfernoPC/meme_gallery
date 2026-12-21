@@ -422,6 +422,85 @@ class Bridge(QObject):
         except Exception as e:
             self.showHint(f'[複製為 GIF Error] {e}', 'error')
 
+    @pyqtSlot(str, result=str)
+    def searchImages(self, keyword):
+        from PyQt6.QtCore import QUrl
+        from util.media import IMG_ROOT, is_animated_image
+
+        q = (keyword or '').strip().lower()
+        if not q:
+            return json.dumps({'folders': [], 'images': [], 'truncated': False}, ensure_ascii=False)
+
+        exts = ('.png', '.apng', '.gif', '.jpg', '.jpeg', '.webp')
+        limit = 500
+        folders = []
+        images = []
+        truncated = False
+        base_root = os.path.abspath(IMG_ROOT)
+
+        def _file_url(fpath):
+            try:
+                mtime = int(os.path.getmtime(fpath) * 1000)
+            except OSError:
+                mtime = 0
+            return f'{QUrl.fromLocalFile(fpath).toString()}?v={mtime}'
+
+        for dirpath, dirnames, filenames in os.walk(base_root):
+            dirnames.sort()
+            filenames.sort()
+
+            for dname in dirnames:
+                if q in dname.lower():
+                    if len(folders) + len(images) >= limit:
+                        truncated = True
+                        break
+                    full_dir = os.path.abspath(os.path.join(dirpath, dname))
+                    rel_dir = os.path.relpath(full_dir, base_root).replace('\\', '/')
+                    thumb = ''
+                    try:
+                        for sub in sorted(os.listdir(full_dir)):
+                            if sub.lower().endswith(exts):
+                                thumb = _file_url(os.path.join(full_dir, sub))
+                                break
+                    except OSError:
+                        pass
+                    folders.append({
+                        'name': dname,
+                        'path': full_dir,
+                        'rel': rel_dir,
+                        'thumb': thumb,
+                    })
+
+            if truncated:
+                break
+
+            rel_parent = os.path.relpath(dirpath, base_root).replace('\\', '/')
+            folder_display = '圖庫' if rel_parent == '.' else os.path.basename(dirpath)
+            rel_display = '圖庫' if rel_parent == '.' else rel_parent
+
+            for fname in filenames:
+                if not fname.lower().endswith(exts):
+                    continue
+                if q in fname.lower():
+                    if len(folders) + len(images) >= limit:
+                        truncated = True
+                        break
+                    full_img = os.path.abspath(os.path.join(dirpath, fname))
+                    images.append({
+                        'name': fname,
+                        'path': full_img,
+                        'url': _file_url(full_img),
+                        'folder': os.path.abspath(dirpath),
+                        'folderName': folder_display,
+                        'relFolder': rel_display,
+                        'animated': is_animated_image(full_img),
+                    })
+
+            if truncated:
+                break
+
+        return json.dumps({'folders': folders, 'images': images, 'truncated': truncated}, ensure_ascii=False)
+
     @pyqtSlot(result=str)
     def getClipboardText(self):
         from PyQt6.QtGui import QGuiApplication
