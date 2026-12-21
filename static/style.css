@@ -1137,3 +1137,45 @@ body.sidebar-pinned {
     background: var(--accent);
     color: var(--on-accent);
 }
+
+/* ===== 圖片放大檢視遮罩 ===== */
+#zoomOverlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 24px;
+    box-sizing: border-box;
+    background: color-mix(in srgb, var(--ink) 78%, transparent);
+    backdrop-filter: blur(4px);
+    cursor: zoom-out;
+}
+
+#zoomOverlay[hidden] {
+    display: none;
+}
+
+#zoomImg {
+    max-width: 90vw;
+    max-height: 82vh;
+    object-fit: contain;
+    border-radius: var(--r-md);
+    box-shadow: 0 24px 60px var(--shadow);
+}
+
+#zoomCaption {
+    max-width: 80vw;
+    padding: 4px 12px;
+    border-radius: 14px;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    font-size: 13px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}

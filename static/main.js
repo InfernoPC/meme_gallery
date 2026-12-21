@@ -318,14 +318,72 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
         }, 0);
     }
 
+    // === 點擊行為設定與放大檢視 ===
+    let imgClickAction = 'copy';          // 'copy' | 'zoom-copy' | 'copy-zoom'
+    let folderClickAction = 'dblclick';   // 'dblclick' | 'click'
+    let _imgClickTimer = null;
+
+    const zoomOverlay = document.getElementById('zoomOverlay');
+    const zoomImg = document.getElementById('zoomImg');
+    const zoomCaption = document.getElementById('zoomCaption');
+
+    function openZoom(img) {
+        if (!zoomOverlay || !zoomImg) return;
+        zoomImg.src = img.src;
+        if (zoomCaption) zoomCaption.textContent = img.getAttribute('alt') || '';
+        zoomOverlay.hidden = false;
+    }
+
+    function closeZoom() {
+        if (!zoomOverlay) return;
+        zoomOverlay.hidden = true;
+        if (zoomImg) zoomImg.src = '';
+    }
+
+    if (zoomOverlay) {
+        zoomOverlay.addEventListener('click', closeZoom);
+    }
+
+    function copyImageEl(img) {
+        bridge.copyApngFile(img.getAttribute('data-path'));
+        stampCopied(img.closest('.imgbox'));
+    }
+
+    // 啟動時先載入點擊行為設定
+    bridge.loadConfig('imgClickAction', function (val) {
+        if (val === 'copy' || val === 'zoom-copy' || val === 'copy-zoom') imgClickAction = val;
+    });
+    bridge.loadConfig('folderClickAction', function (val) {
+        if (val === 'dblclick' || val === 'click') folderClickAction = val;
+    });
+
     // === 事件委派：#wrap（圖片 + 資料夾） ===
 
-    // click — 圖片複製到剪貼簿
+    // click — 圖片複製／放大 & 資料夾單擊導覽
     wrap.addEventListener('click', function (e) {
         const img = e.target.closest('.imgbox img');
         if (img) {
-            bridge.copyApngFile(img.getAttribute('data-path'));
-            stampCopied(img.closest('.imgbox'));
+            if (imgClickAction === 'copy') {
+                copyImageEl(img);
+            } else {
+                clearTimeout(_imgClickTimer);
+                _imgClickTimer = setTimeout(function () {
+                    _imgClickTimer = null;
+                    if (imgClickAction === 'zoom-copy') {
+                        openZoom(img);
+                    } else {
+                        copyImageEl(img);
+                    }
+                }, 250);
+            }
+            return;
+        }
+        if (folderClickAction === 'click') {
+            const box = e.target.closest('.folderbox');
+            if (box) {
+                if (_isSearchMode && _lastSearchQuery) _navigatingFromSearch = true;
+                bridge.openFolder(box.getAttribute('data-folder'));
+            }
         }
     });
 
@@ -338,13 +396,40 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
         box._stampTimer = setTimeout(() => box.classList.remove('copied'), 900);
     }
 
-    // dblclick — 資料夾導覽
+    // dblclick — 圖片雙擊動作 & 資料夾導覽
     wrap.addEventListener('dblclick', function (e) {
-        const box = e.target.closest('.folderbox');
-        if (box) {
-            if (_isSearchMode && _lastSearchQuery) _navigatingFromSearch = true;
-            bridge.openFolder(box.getAttribute('data-folder'));
+        const img = e.target.closest('.imgbox img');
+        if (img && imgClickAction !== 'copy') {
+            clearTimeout(_imgClickTimer);
+            _imgClickTimer = null;
+            if (imgClickAction === 'zoom-copy') {
+                copyImageEl(img);
+            } else if (imgClickAction === 'copy-zoom') {
+                openZoom(img);
+            }
+            return;
         }
+        if (folderClickAction === 'dblclick') {
+            const box = e.target.closest('.folderbox');
+            if (box) {
+                if (_isSearchMode && _lastSearchQuery) _navigatingFromSearch = true;
+                bridge.openFolder(box.getAttribute('data-folder'));
+            }
+        }
+    });
+
+    // mouseover — 動圖（APNG / GIF）滑過重播，保留原本的 ?v=mtime 參數
+    wrap.addEventListener('mouseover', function (e) {
+        const img = e.target.closest('.imgbox img[data-animated="1"]');
+        if (!img) return;
+        if (e.relatedTarget && img.contains(e.relatedTarget)) return;
+        const src = img.getAttribute('src') || '';
+        if (!src) return;
+        const cleaned = src.replace(/([?&])r=\d+(&?)/, function (_, p1, p2) {
+            return p2 ? p1 : '';
+        });
+        const sep = cleaned.includes('?') ? '&' : '?';
+        img.setAttribute('src', cleaned + sep + 'r=' + Date.now());
     });
 
     // contextmenu — 圖片/資料夾右鍵選單
@@ -992,12 +1077,30 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
         });
     }
 
+    function loadClickConfig() {
+        bridge.loadConfig('imgClickAction', function (val) {
+            const cur = (val === 'zoom-copy' || val === 'copy-zoom') ? val : 'copy';
+            imgClickAction = cur;
+            document.querySelectorAll('#imgClickOptions li').forEach(function (li) {
+                li.classList.toggle('active', li.dataset.value === cur);
+            });
+        });
+        bridge.loadConfig('folderClickAction', function (val) {
+            const cur = val === 'click' ? 'click' : 'dblclick';
+            folderClickAction = cur;
+            document.querySelectorAll('#folderClickOptions li').forEach(function (li) {
+                li.classList.toggle('active', li.dataset.value === cur);
+            });
+        });
+    }
+
     // 打開設定視窗
     btnSettings.addEventListener("click", () => {
         modal.style.display = "block";
         loadConfig();
         loadDepthConfig();
         loadOllamaConfig();
+        loadClickConfig();
     });
 
     function loadConfig() {
@@ -1079,6 +1182,24 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
         });
     }
 
+    document.querySelectorAll('#imgClickOptions li').forEach(function (li) {
+        li.addEventListener('click', function () {
+            document.querySelectorAll('#imgClickOptions li').forEach(l => l.classList.remove('active'));
+            li.classList.add('active');
+            imgClickAction = li.dataset.value;
+            bridge.saveConfig('imgClickAction', imgClickAction);
+        });
+    });
+
+    document.querySelectorAll('#folderClickOptions li').forEach(function (li) {
+        li.addEventListener('click', function () {
+            document.querySelectorAll('#folderClickOptions li').forEach(l => l.classList.remove('active'));
+            li.classList.add('active');
+            folderClickAction = li.dataset.value;
+            bridge.saveConfig('folderClickAction', folderClickAction);
+        });
+    });
+
     // === 去背預覽視窗 ===
     const bgRemoveModal = document.getElementById('bgRemoveModal');
     const bgRemovePreviewImg = document.getElementById('bgRemovePreviewImg');
@@ -1119,6 +1240,10 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
     // Esc 關閉開啟中的視窗
     document.addEventListener('keydown', function (e) {
         if (e.key !== 'Escape') return;
+        if (zoomOverlay && !zoomOverlay.hidden) {
+            closeZoom();
+            return;
+        }
         if (bgRemoveModal.style.display === 'block') closeBgRemoveModal(true);
         [modal, document.getElementById('aboutModal')].forEach(function (m) {
             if (m.style.display === 'block') m.style.display = 'none';

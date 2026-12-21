@@ -102,6 +102,17 @@
                 <label for="ollamaModelInput">Ollama 模型名稱</label>
                 <input id="ollamaModelInput" type="text" placeholder="qwen3.5:9b" spellcheck="false" />
             </div>
+            <h3>點圖片</h3>
+            <ul class="options" id="imgClickOptions">
+                <li data-value="copy">單擊複製（預設）</li>
+                <li data-value="zoom-copy">單擊放大、雙擊複製</li>
+                <li data-value="copy-zoom">單擊複製、雙擊放大</li>
+            </ul>
+            <h3>進入資料夾</h3>
+            <ul class="options two-col-options" id="folderClickOptions">
+                <li data-value="dblclick">雙擊（預設）</li>
+                <li data-value="click">單擊</li>
+            </ul>
             <!-- 其他設定選項可以放在這裡。 -->
         </div>
     </div>
@@ -145,6 +156,11 @@
             <p id="aboutVersion"></p>
             <div id="changelogContent" class="changelog-content"></div>
         </div>
+    </div>
+    <!-- 圖片放大檢視遮罩 -->
+    <div id="zoomOverlay" hidden>
+        <img id="zoomImg" alt="" />
+        <div id="zoomCaption"></div>
     </div>
     <script src="static/main.js"></script>
 </body>
