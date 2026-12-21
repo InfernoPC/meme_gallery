@@ -204,7 +204,9 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
                 okText: '下載',
                 validate: function (v) {
                     if (!v) return '請貼上貼圖網址';
-                    if (!/^https:\/\/store\.line\.me\//.test(v)) return '網址要以 https://store.line.me/ 開頭';
+                    if (!/^https:\/\/store\.line\.me\/stickershop\/product\/\d+/.test(v)) {
+                        return '網址需符合 https://store.line.me/stickershop/product/數字';
+                    }
                     return '';
                 }
             });

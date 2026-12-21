@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.2 (2026-12-21)
+### 修正
+- LINE 貼圖下載改用官方 `productInfo.meta` 端點並依序編號，支援靜態、動畫與彈出式（POPUP／POPUP_SOUND）貼圖，移除 `beautifulsoup4` 相依（原作：Erica）
+- 前端下載對話框的網址驗證改與後端一致，要求 `https://store.line.me/stickershop/product/<數字>`（原作：Erica）
+
 ## 1.8.1 (2026-12-21)
 ### 修正
 - `util/bridge.py` 的 `CONFIG_FILE` 與 `main.py` 的 `favicon.ico`／`img/` 改以專案根目錄絕對路徑定位，從其他工作目錄啟動時設定檔與圖示不再找錯位置（原作：Erica）
