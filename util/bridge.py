@@ -393,6 +393,35 @@ class Bridge(QObject):
         from PyQt6.QtGui import QGuiApplication
         QGuiApplication.clipboard().setText(text)
 
+    @pyqtSlot(str)
+    def copyPath(self, path):
+        from PyQt6.QtGui import QGuiApplication
+        from util.media import resolve_in_sandbox
+        abs_path = resolve_in_sandbox(path)
+        if not abs_path or not os.path.exists(abs_path):
+            self.showHint('[複製路徑 Error] 只能複製圖庫內的路徑', 'error')
+            return
+        QGuiApplication.clipboard().setText(abs_path)
+        self.showHint('已複製路徑', 'info', 1500)
+
+    @pyqtSlot(str)
+    def copyAsGif(self, file_path):
+        from PyQt6.QtCore import QMimeData, QUrl
+        from PyQt6.QtGui import QGuiApplication
+        from util.media import resolve_in_sandbox, to_gif
+        abs_path = resolve_in_sandbox(file_path)
+        if not abs_path or not os.path.isfile(abs_path):
+            self.showHint('[複製為 GIF Error] 只能處理圖庫內的圖片', 'error')
+            return
+        try:
+            gif_path = to_gif(abs_path)
+            mime = QMimeData()
+            mime.setUrls([QUrl.fromLocalFile(gif_path)])
+            QGuiApplication.clipboard().setMimeData(mime)
+            self.showHint('已複製為 GIF（貼到 Teams／LINE 也會動）', 'info', 2000)
+        except Exception as e:
+            self.showHint(f'[複製為 GIF Error] {e}', 'error')
+
     @pyqtSlot(result=str)
     def getClipboardText(self):
         from PyQt6.QtGui import QGuiApplication

@@ -379,15 +379,29 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
                         }
                     });
                 }
-                createContextMenu([
+                const isAnimated = img.getAttribute('data-animated') === '1';
+                const openGroup = [
                     {
                         label: '開啟圖片',
                         action: function () { bridge.openFile(oldPath); }
                     },
                     {
-                        label: '開啟所在位置',
+                        label: '在檔案總管中顯示',
                         action: function () { bridge.openInExplorer(oldPath); }
                     },
+                    {
+                        label: '複製路徑',
+                        action: function () { bridge.copyPath(oldPath); }
+                    }
+                ];
+                if (isAnimated) {
+                    openGroup.push({
+                        label: '複製為 GIF（貼到 Teams／LINE 也會動）',
+                        action: function () { bridge.copyAsGif(oldPath); }
+                    });
+                }
+                createContextMenu([
+                    ...openGroup,
                     { separator: true },
                     {
                         label: '去背',
@@ -454,8 +468,12 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
             const thumb = thumbImg ? thumbImg.src : '';
             createContextMenu([
                 {
-                    label: '開啟所在位置',
+                    label: '在檔案總管中顯示',
                     action: function () { bridge.openInExplorer(oldPath); }
+                },
+                {
+                    label: '複製路徑',
+                    action: function () { bridge.copyPath(oldPath); }
                 },
                 { separator: true },
                 {

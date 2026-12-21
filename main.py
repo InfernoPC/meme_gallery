@@ -13,6 +13,7 @@ ERROR_LOG_FILE = os.path.join(PROJECT_ROOT, 'error.log')
 sys.path.append(PROJECT_ROOT)
 
 from util.bridge import Bridge
+from util.media import cleanup_gif_temp, is_animated_image
 
 EXTS = ('.png', '.apng', '.gif', '.jpg', '.jpeg', '.webp')
 
@@ -69,6 +70,7 @@ def build_folder_tree(path, depth, base_dir, current_depth=0):
   return result
 
 def main():
+  cleanup_gif_temp()
   # Windows 工作列顯示自訂圖示，需在建立 QApplication 前設定 AppUserModelID
   if sys.platform == 'win32':
     try:
@@ -153,8 +155,10 @@ def main():
       fpath = os.path.abspath(os.path.join(cur_dir, fname))
       furl = file_url_with_cache_bust(fpath)
       ext = os.path.splitext(fname)[1].lower()
-      loop_attr = ' loop' if ext in ['.gif', '.apng'] else ''
-      img_tags += f'<div class="imgbox"><img src="{furl}" data-path="{fpath}" alt="{fname}"{loop_attr} loading="lazy" draggable="true" /><div class="imgname" title="{fname}">{fname}</div></div>'
+      animated = is_animated_image(fpath)
+      loop_attr = ' loop' if animated else ''
+      anim_attr = ' data-animated="1"' if animated else ''
+      img_tags += f'<div class="imgbox"><img src="{furl}" data-path="{fpath}" alt="{fname}"{loop_attr}{anim_attr} loading="lazy" draggable="true" /><div class="imgname" title="{fname}">{fname}</div></div>'
     if not img_tags:
       return ''
     return f'<section class="img-grid">{img_tags}</section>'
