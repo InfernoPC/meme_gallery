@@ -1094,6 +1094,15 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
         });
     }
 
+    function loadFolderSortConfig() {
+        bridge.loadConfig('folderSort', function (val) {
+            const cur = (val === 'date-desc' || val === 'date-asc') ? val : 'name';
+            document.querySelectorAll('#folderSortOptions li').forEach(function (li) {
+                li.classList.toggle('active', li.dataset.value === cur);
+            });
+        });
+    }
+
     // 打開設定視窗
     btnSettings.addEventListener("click", () => {
         modal.style.display = "block";
@@ -1101,6 +1110,7 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
         loadDepthConfig();
         loadOllamaConfig();
         loadClickConfig();
+        loadFolderSortConfig();
     });
 
     function loadConfig() {
@@ -1197,6 +1207,15 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
             li.classList.add('active');
             folderClickAction = li.dataset.value;
             bridge.saveConfig('folderClickAction', folderClickAction);
+        });
+    });
+
+    document.querySelectorAll('#folderSortOptions li').forEach(function (li) {
+        li.addEventListener('click', function () {
+            document.querySelectorAll('#folderSortOptions li').forEach(l => l.classList.remove('active'));
+            li.classList.add('active');
+            bridge.saveConfig('folderSort', li.dataset.value);
+            bridge.openFolder(getCurrentDir());
         });
     });
 

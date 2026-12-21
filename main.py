@@ -47,26 +47,47 @@ def file_url_with_cache_bust(fpath):
     mtime = 0
   return f'{QUrl.fromLocalFile(fpath).toString()}?v={mtime}'
 
-def build_folder_tree(path, depth, base_dir, current_depth=0):
+def _folder_ctime(path):
+  try:
+    st = os.stat(path)
+    return getattr(st, 'st_birthtime', st.st_ctime)
+  except OSError:
+    return 0
+
+
+def sort_folders(parent_dir, folder_names, sort_mode='name'):
+  if sort_mode == 'date-desc':
+    return sorted(
+      folder_names,
+      key=lambda n: (-_folder_ctime(os.path.join(parent_dir, n)), n.lower()),
+    )
+  if sort_mode == 'date-asc':
+    return sorted(
+      folder_names,
+      key=lambda n: (_folder_ctime(os.path.join(parent_dir, n)), n.lower()),
+    )
+  return sorted(folder_names, key=lambda n: n.lower())
+
+
+def build_folder_tree(path, depth, base_dir, current_depth=0, sort_mode='name'):
   if depth <= 0 or not os.path.isdir(path):
     return []
   result = []
   try:
-    items = sorted(os.listdir(path))
+    raw_items = [n for n in os.listdir(path) if os.path.isdir(os.path.join(path, n))]
+    items = sort_folders(path, raw_items, sort_mode)
   except Exception:
     return []
   norm_base = os.path.normpath(base_dir)
   for name in items:
     child = os.path.abspath(os.path.join(path, name))
-    if not os.path.isdir(child):
-      continue
     try:
       if os.path.normpath(os.path.commonpath([child, norm_base])) != norm_base:
         continue
     except ValueError:
       continue
     result.append({"name": name, "path": child, "depth": current_depth})
-    result.extend(build_folder_tree(child, depth - 1, base_dir, current_depth + 1))
+    result.extend(build_folder_tree(child, depth - 1, base_dir, current_depth + 1, sort_mode))
   return result
 
 def main():
@@ -106,7 +127,7 @@ def main():
 
   first_load = True
 
-  def build_folder_tags():
+  def build_folder_tags(sort_mode='name'):
     folder_tags = ''
     # 非最上層才顯示 ..
     if os.path.normpath(cur_dir) != os.path.normpath(base_img_dir):
@@ -118,7 +139,7 @@ def main():
         </div>'''
 
     items = os.listdir(cur_dir)
-    folders = [f for f in items if os.path.isdir(os.path.join(cur_dir, f))]
+    folders = sort_folders(cur_dir, [f for f in items if os.path.isdir(os.path.join(cur_dir, f))], sort_mode)
     for folder in folders:
       folder_path = os.path.abspath(os.path.join(cur_dir, folder))
       try:
@@ -194,7 +215,8 @@ def main():
 
   def show_dir():
     nonlocal first_load
-    folder_tags = build_folder_tags()
+    folder_sort = bridge.loadConfig('folderSort') or 'name'
+    folder_tags = build_folder_tags(folder_sort)
     img_tags = build_img_tags()
     breadcrumb = build_breadcrumb()
     default_theme = bridge.loadConfig('theme')
@@ -203,7 +225,7 @@ def main():
       tree_depth = int(bridge.loadConfig('folderTreeDepth') or '3')
     except ValueError:
       tree_depth = 3
-    tree_data = build_folder_tree(base_img_dir, tree_depth, os.path.abspath(base_img_dir))
+    tree_data = build_folder_tree(base_img_dir, tree_depth, os.path.abspath(base_img_dir), sort_mode=folder_sort)
     tree_json = json.dumps(tree_data, ensure_ascii=False)
     base_img_dir_json = json.dumps(os.path.abspath(base_img_dir), ensure_ascii=False)
 

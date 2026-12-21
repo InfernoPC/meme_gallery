@@ -876,6 +876,14 @@ svg {
     justify-content: center;
 }
 
+.three-col-options {
+    grid-template-columns: repeat(3, 1fr);
+}
+
+.three-col-options li {
+    justify-content: center;
+}
+
 .setting-field {
     display: flex;
     align-items: center;
@@ -1094,6 +1102,7 @@ body.sidebar-pinned {
 }
 
 #sidebar-tree {
+    overflow-x: auto;
     overflow-y: auto;
     flex: 1;
     scrollbar-width: thin;
@@ -1102,14 +1111,14 @@ body.sidebar-pinned {
 
 .tree-node {
     position: relative;
+    min-width: max-content;
     padding: 6px 10px 6px 16px;
     border-radius: var(--r-sm);
     font-size: 14px;
     color: var(--ink);
     cursor: pointer;
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    box-sizing: border-box;
     user-select: none;
 }
 
