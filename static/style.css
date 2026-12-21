@@ -125,6 +125,22 @@ svg {
     color: var(--ink);
 }
 
+.tool-btn.is-downloading {
+    background: var(--danger);
+    color: #fff;
+}
+
+.tool-btn.is-downloading:hover {
+    background: var(--danger);
+    color: #fff;
+    filter: brightness(1.08);
+}
+
+.tool-btn:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
 #btnToggleSidebar.active {
     background: var(--accent-soft);
     color: var(--accent);

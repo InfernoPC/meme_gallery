@@ -31,19 +31,36 @@ class Bridge(QObject):
     def downloadLineSticker(self, url, target_folder):
         from util.stickerdownloader import StickerDownloader
         from PyQt6.QtCore import QThread
-        self.thread = QThread()
-        self.worker = StickerDownloader(url, target_folder)
-        self.worker.moveToThread(self.thread)
-        self.thread.started.connect(self.worker.run)
-        self.worker.progress.connect(self.showHint)
-        self.worker.finished.connect(self._on_download_finished)
-        self.worker.finished.connect(self.thread.quit)
-        self.worker.finished.connect(self.worker.deleteLater)
-        self.thread.finished.connect(self.thread.deleteLater)
-        self.thread.start()
+        if self._downloading:
+            self.showHint('[Line 貼圖] 已有下載正在進行中', 'info')
+            return
+        self._downloading = True
+        self._dl_thread = QThread()
+        self._dl_worker = StickerDownloader(url, target_folder)
+        self._dl_worker.moveToThread(self._dl_thread)
+        self._dl_thread.started.connect(self._dl_worker.run)
+        self._dl_worker.progress.connect(self.showHint)
+        self._dl_worker.finished.connect(self._on_download_finished)
+        self._dl_worker.done.connect(self._on_download_done)
+        self._dl_worker.done.connect(self._dl_thread.quit)
+        self._dl_worker.done.connect(self._dl_worker.deleteLater)
+        self._dl_thread.finished.connect(self._dl_thread.deleteLater)
+        self._dl_thread.start()
+
+    @pyqtSlot()
+    def cancelDownload(self):
+        if self._downloading and self._dl_worker is not None:
+            self._dl_worker.cancel()
 
     def _on_download_finished(self, save_dir):
         self.reload_func(save_dir)
+
+    def _on_download_done(self):
+        self._downloading = False
+        self._dl_worker = None
+        self._dl_thread = None
+        if self.view and self.view.page():
+            self.view.page().runJavaScript("if (window.onDownloadDone) window.onDownloadDone();")
 
     @pyqtSlot(str)
     def pasteImageFromClipboard(self, target_folder):
@@ -341,6 +358,9 @@ class Bridge(QObject):
         self.view.page().loadFinished.connect(self._on_load_finished)
         self._pending_hints = []
         self._pending_bg_removal = {}
+        self._downloading = False
+        self._dl_worker = None
+        self._dl_thread = None
         import os
         if os.path.exists(CONFIG_FILE):
             with open(CONFIG_FILE, "r", encoding="utf-8") as f:
@@ -363,6 +383,16 @@ class Bridge(QObject):
         else:
             js = f"showHint({msg!r}, {hint_type!r}, {timeout});"
             self.view.page().runJavaScript(js)
+
+    @pyqtSlot(str)
+    def copyText(self, text):
+        from PyQt6.QtGui import QGuiApplication
+        QGuiApplication.clipboard().setText(text)
+
+    @pyqtSlot(result=str)
+    def getClipboardText(self):
+        from PyQt6.QtGui import QGuiApplication
+        return QGuiApplication.clipboard().text() or ""
 
     @pyqtSlot(str)
     def copyApngFile(self, img_path):

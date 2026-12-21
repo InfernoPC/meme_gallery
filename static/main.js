@@ -17,14 +17,19 @@ window.showHint = function (msg, type = 'info', timeout = 2000) {
     hint.style.opacity = 1;
 
     // 如果前一次定時還沒結束，先清掉
-    if (hintTimer) clearTimeout(hintTimer);
-
-    // 設定新的消失計時
-    hintTimer = setTimeout(() => {
-        hint.style.opacity = 0;
-        hint.className = '';
+    if (hintTimer) {
+        clearTimeout(hintTimer);
         hintTimer = null;
-    }, timeout);
+    }
+
+    // timeout <= 0 代表常駐顯示，直到下一次 showHint 覆蓋
+    if (timeout > 0) {
+        hintTimer = setTimeout(() => {
+            hint.style.opacity = 0;
+            hint.className = '';
+            hintTimer = null;
+        }, timeout);
+    }
 };
 
 // === 通用對話框（取代 prompt / confirm / alert） ===
@@ -194,23 +199,72 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
         });
     }
 
+    const LINE_PRODUCT_URL_RE = /^https:\/\/store\.line\.me\/stickershop\/product\/\d+/;
+    const LINE_STORE_HOME = 'https://store.line.me/home/zh-Hant';
+    let isDownloading = false;
+
     const btnDownloadLineSticker = document.getElementById('btnDownloadLineSticker');
+    function setDownloadBtnState(state) {
+        if (!btnDownloadLineSticker) return;
+        const label = btnDownloadLineSticker.querySelector('span');
+        if (state === 'downloading') {
+            isDownloading = true;
+            btnDownloadLineSticker.disabled = false;
+            btnDownloadLineSticker.classList.add('is-downloading');
+            btnDownloadLineSticker.title = '中斷目前的 LINE 貼圖下載';
+            if (label) label.textContent = '中斷下載';
+        } else if (state === 'stopping') {
+            btnDownloadLineSticker.disabled = true;
+            if (label) label.textContent = '正在停止…';
+        } else {
+            isDownloading = false;
+            btnDownloadLineSticker.disabled = false;
+            btnDownloadLineSticker.classList.remove('is-downloading');
+            btnDownloadLineSticker.title = '輸入 LINE 貼圖商店網址，下載整組貼圖';
+            if (label) label.textContent = 'LINE 貼圖';
+        }
+    }
+
+    window.onDownloadDone = function () {
+        setDownloadBtnState('idle');
+    };
+
     if (btnDownloadLineSticker) {
-        btnDownloadLineSticker.addEventListener('click', async function () {
-            const url = await showPrompt({
-                title: '下載 LINE 貼圖',
-                message: '貼上 LINE 貼圖商店的網址，整組貼圖會下載到目前資料夾。',
-                placeholder: 'https://store.line.me/stickershop/product/…',
-                okText: '下載',
-                validate: function (v) {
-                    if (!v) return '請貼上貼圖網址';
-                    if (!/^https:\/\/store\.line\.me\/stickershop\/product\/\d+/.test(v)) {
-                        return '網址需符合 https://store.line.me/stickershop/product/數字';
+        btnDownloadLineSticker.addEventListener('click', function () {
+            if (isDownloading) {
+                setDownloadBtnState('stopping');
+                bridge.cancelDownload();
+                return;
+            }
+            bridge.getClipboardText(async function (clipText) {
+                const trimmed = (clipText || '').trim();
+                const hasStickerUrl = LINE_PRODUCT_URL_RE.test(trimmed);
+                let message = '貼上 LINE 貼圖商店的網址，整組貼圖會下載到目前資料夾。';
+                if (hasStickerUrl) {
+                    message = '已自動帶入剪貼簿中的 LINE 貼圖網址，按下「下載」即可開始。';
+                } else {
+                    bridge.copyText(LINE_STORE_HOME);
+                    message = '已將 LINE 貼圖商店網址複製到剪貼簿，可貼到瀏覽器挑選貼圖後再將網址貼回此處。';
+                }
+                const url = await showPrompt({
+                    title: '下載 LINE 貼圖',
+                    message: message,
+                    value: hasStickerUrl ? trimmed : '',
+                    placeholder: 'https://store.line.me/stickershop/product/…',
+                    okText: '下載',
+                    validate: function (v) {
+                        if (!v) return '請貼上貼圖網址';
+                        if (!LINE_PRODUCT_URL_RE.test(v)) {
+                            return '網址需符合 https://store.line.me/stickershop/product/數字';
+                        }
+                        return '';
                     }
-                    return '';
+                });
+                if (url) {
+                    setDownloadBtnState('downloading');
+                    bridge.downloadLineSticker(url, getCurrentDir());
                 }
             });
-            if (url) bridge.downloadLineSticker(url, getCurrentDir());
         });
     }
 
