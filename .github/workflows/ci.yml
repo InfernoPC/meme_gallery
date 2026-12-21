@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'feat/**', 'fix/**']
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install lightweight test dependencies
+        run: pip install requests pillow
+      - name: Check Python syntax and start.bat encoding
+        run: |
+          python -m py_compile main.py version.py util/bridge.py util/media.py util/stickerdownloader.py util/bgremove.py util/outline.py
+          python -c "
+          from pathlib import Path
+          raw = Path('start.bat').read_bytes()
+          assert not raw.startswith(b'\xef\xbb\xbf'), 'start.bat must not have UTF-8 BOM'
+          raw.decode('ascii')
+          "
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
