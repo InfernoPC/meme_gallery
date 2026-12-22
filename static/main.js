@@ -975,23 +975,49 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
             }
             return;
         }
-        const exec = function () {
-            const seq = ++_searchSeq;
-            _isSearchMode = true;
-            _lastSearchQuery = val;
-            bridge.searchImages(val, function (jsonStr) {
-                if (seq !== _searchSeq) return;
-                let data = { folders: [], images: [], truncated: false };
-                try { data = JSON.parse(jsonStr); } catch (e) { /* noop */ }
-                renderSearchResults(val, data);
-            });
-        };
         if (immediate) {
-            exec();
+            execSearch(val);
         } else {
-            _searchTimer = setTimeout(exec, 250);
+            _searchTimer = setTimeout(function () { execSearch(val); }, 250);
         }
     }
+
+    function execSearch(val) {
+        const seq = ++_searchSeq;
+        _isSearchMode = true;
+        _lastSearchQuery = val;
+        bridge.searchImages(val, function (jsonStr) {
+            if (seq !== _searchSeq) return;
+            let data = { folders: [], images: [], truncated: false };
+            try { data = JSON.parse(jsonStr); } catch (e) { /* noop */ }
+            renderSearchResults(val, data);
+        });
+    }
+
+    window.isSearchMode = function () { return _isSearchMode; };
+
+    // 檔案異動後以原關鍵字重新搜尋，讓使用者留在搜尋結果
+    window.refreshSearch = function () {
+        if (_isSearchMode && _lastSearchQuery) execSearch(_lastSearchQuery);
+    };
+
+    // AI 命名改檔名後，就地更新畫面上指向舊檔名的圖片與資料夾縮圖
+    window.onFileRenamed = function (oldPath, newPath, newName, oldUrl, newUrl) {
+        wrap.querySelectorAll('.imgbox img').forEach(function (img) {
+            if (img.getAttribute('data-path') !== oldPath) return;
+            img.setAttribute('data-path', newPath);
+            img.setAttribute('alt', newName);
+            img.setAttribute('src', newUrl);
+            const label = img.closest('.imgbox').querySelector('.imgname');
+            if (label) {
+                label.textContent = newName;
+                label.title = newName;
+            }
+        });
+        wrap.querySelectorAll('img.folderthumb').forEach(function (img) {
+            if ((img.getAttribute('src') || '').split('?')[0] === oldUrl) img.setAttribute('src', newUrl);
+        });
+    };
 
     function returnToSearch() {
         if (!_lastSearchQuery || _isSearchMode) return;
@@ -1001,6 +1027,10 @@ new QWebChannel(qt.webChannelTransport, function (channel) {
     }
 
     window.onFolderLoaded = function () {
+        // 取消尚未觸發或進行中的搜尋，避免稍後蓋掉剛開啟的資料夾
+        clearTimeout(_searchTimer);
+        _searchTimer = null;
+        _searchSeq++;
         if (_navigatingFromSearch && _lastSearchQuery) {
             _navigatingFromSearch = false;
             _isSearchMode = false;

@@ -213,7 +213,14 @@ def main():
           cur_dir = os.path.abspath(target_dir)
     show_dir()
 
-  def show_dir():
+  def refresh_view():
+    # 搜尋模式下檔案異動後使用：保留目前目錄；若目前目錄已被移動或刪除，退回最近的上層
+    nonlocal cur_dir
+    while not os.path.isdir(cur_dir) and os.path.normpath(cur_dir) != os.path.normpath(base_img_dir):
+      cur_dir = os.path.dirname(cur_dir)
+    show_dir(keep_search=True)
+
+  def show_dir(keep_search=False):
     nonlocal first_load
     folder_sort = bridge.loadConfig('folderSort') or 'name'
     folder_tags = build_folder_tags(folder_sort)
@@ -249,18 +256,22 @@ def main():
       # 局部更新：只替換內容，不重建整個頁面
       wrap_content = folder_tags + img_tags
       js = (
-        f"document.getElementById('wrap').innerHTML = {json.dumps(wrap_content)};"
-        f"document.querySelector('.path').innerHTML = {json.dumps(breadcrumb)};"
+        # 留在搜尋時由 refreshSearch 重繪，不先放資料夾內容以免閃爍
+        ('' if keep_search else f"document.getElementById('wrap').innerHTML = {json.dumps(wrap_content)};")
+        + f"document.querySelector('.path').innerHTML = {json.dumps(breadcrumb)};"
         f"document.querySelector('.path').setAttribute('data-curr-dir', {json.dumps(os.path.abspath(cur_dir))});"
         f"window._folderTreeData = {tree_json};"
         f"window._baseImgDir = {base_img_dir_json};"
         f"if (window.syncFolderSidebar) window.syncFolderSidebar();"
-        f"if (window.onFolderLoaded) window.onFolderLoaded();"
+        + (
+          "if (window.refreshSearch) window.refreshSearch();" if keep_search
+          else "if (window.onFolderLoaded) window.onFolderLoaded();"
+        )
       )
       view.page().runJavaScript(js)
 
   channel = QWebChannel(view.page())
-  bridge = Bridge(reload_dir, view)
+  bridge = Bridge(reload_dir, view, refresh_view)
   channel.registerObject("bridge", bridge)
   view.page().setWebChannel(channel)
 

@@ -4,6 +4,19 @@ import json, os
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONFIG_FILE = os.path.join(PROJECT_ROOT, "config.json")
 
+
+def _file_url(fpath, cache_bust=True):
+    from PyQt6.QtCore import QUrl
+    url = QUrl.fromLocalFile(fpath).toString()
+    if not cache_bust:
+        return url
+    try:
+        mtime = int(os.path.getmtime(fpath) * 1000)
+    except OSError:
+        mtime = 0
+    return f'{url}?v={mtime}'
+
+
 class Bridge(QObject):
     @pyqtSlot(result=str)
     def getAppVersion(self):
@@ -45,10 +58,11 @@ class Bridge(QObject):
         self._dl_thread.started.connect(self._dl_worker.run)
         self._dl_worker.progress.connect(self.showHint)
         self._dl_worker.finished.connect(self._on_download_finished)
-        self._dl_worker.done.connect(self._on_download_done)
+        self._dl_worker.renamed.connect(self._on_sticker_renamed)
         self._dl_worker.done.connect(self._dl_thread.quit)
         self._dl_worker.done.connect(self._dl_worker.deleteLater)
-        self._dl_thread.finished.connect(self._dl_thread.deleteLater)
+        # 必須等執行緒真正結束才能放掉參照，否則 QThread 執行中被銷毀會讓整個程式直接終止
+        self._dl_thread.finished.connect(self._on_download_done)
         self._dl_thread.start()
 
     @pyqtSlot()
@@ -59,10 +73,21 @@ class Bridge(QObject):
     def _on_download_finished(self, save_dir):
         self.reload_func(save_dir)
 
+    def _on_sticker_renamed(self, old_path, new_path):
+        # 只更新畫面上對應的圖片，不重新導覽，避免打斷使用者正在瀏覽的位置
+        if not self.view or not self.view.page():
+            return
+        args = ', '.join(json.dumps(a, ensure_ascii=False) for a in (
+            old_path, new_path, os.path.basename(new_path),
+            _file_url(old_path, cache_bust=False), _file_url(new_path),
+        ))
+        self.view.page().runJavaScript(f"if (window.onFileRenamed) window.onFileRenamed({args});")
+
     def _on_download_done(self):
-        self._downloading = False
+        self._dl_thread.wait()
         self._dl_worker = None
         self._dl_thread = None
+        self._downloading = False
         if self.view and self.view.page():
             self.view.page().runJavaScript("if (window.onDownloadDone) window.onDownloadDone();")
 
@@ -152,7 +177,7 @@ class Bridge(QObject):
             return
         try:
             shutil.move(src_path, dst_path)
-            self.reload_func(os.path.dirname(src_path))
+            self._refresh_after_change(os.path.dirname(src_path))
         except Exception as e:
             self.showHint(f"[Move File Error] {e}", 'error')
 
@@ -174,7 +199,7 @@ class Bridge(QObject):
             return
         try:
             shutil.move(src_path, dst_path)
-            self.reload_func(os.path.dirname(src_path))
+            self._refresh_after_change(os.path.dirname(src_path))
         except Exception as e:
             self.showHint(f"[Move Folder Error] {e}", 'error')
 
@@ -199,7 +224,7 @@ class Bridge(QObject):
         folder_path = os.path.abspath(folder_path)
         try:
             shutil.rmtree(folder_path)
-            self.reload_func(os.path.dirname(folder_path))
+            self._refresh_after_change(os.path.dirname(folder_path))
         except Exception as e:
             self.showHint(f"[Delete Folder Error] {e}", 'error')
 
@@ -209,7 +234,7 @@ class Bridge(QObject):
         file_path = os.path.abspath(file_path)
         try:
             os.remove(file_path)
-            self.reload_func(os.path.dirname(file_path))
+            self._refresh_after_change(os.path.dirname(file_path))
         except Exception as e:
             self.showHint(f"[Delete File Error] {e}", 'error')
 
@@ -222,7 +247,7 @@ class Bridge(QObject):
             return
         try:
             shutil.move(old_path, new_path)
-            self.reload_func(os.path.dirname(new_path))
+            self._refresh_after_change(os.path.dirname(new_path))
         except Exception as e:
             self.showHint(f"[Rename Folder Error] {e}", 'error')
 
@@ -235,7 +260,7 @@ class Bridge(QObject):
             return
         try:
             shutil.move(old_path, new_path)
-            self.reload_func(os.path.dirname(new_path))
+            self._refresh_after_change(os.path.dirname(new_path))
         except Exception as e:
             self.showHint(f"[Rename File Error] {e}", 'error')
 
@@ -270,7 +295,7 @@ class Bridge(QObject):
         except Exception as e:
             self.showHint(f'[去背 Error] {e}', 'error')
             return
-        self.reload_func(os.path.dirname(abs_path))
+        self._refresh_after_change(os.path.dirname(abs_path))
         self.showHint('已完成去背', 'info')
 
     @pyqtSlot(str)
@@ -309,7 +334,7 @@ class Bridge(QObject):
             self.showHint(f'[補白邊 Error] {e}', 'error')
             return
         if status == 'ok':
-            self.reload_func(os.path.dirname(abs_path))
+            self._refresh_after_change(os.path.dirname(abs_path))
             self.showHint('已補白邊（原圖已備份，可用右鍵「還原原圖」復原）', 'info')
         else:
             self.showHint(outline.STATUS_MESSAGES.get(status, '沒有處理這張圖片'), 'info', 3000)
@@ -342,7 +367,7 @@ class Bridge(QObject):
         except Exception as e:
             self.showHint(f'[還原原圖 Error] {e}', 'error')
             return
-        self.reload_func(os.path.dirname(abs_path))
+        self._refresh_after_change(os.path.dirname(abs_path))
         self.showHint('已還原原圖', 'info')
 
     @pyqtSlot(str, str)
@@ -355,9 +380,19 @@ class Bridge(QObject):
     def loadConfig(self, key):
         return self.config.get(key, "")
 
-    def __init__(self, reload_func, view):
+    def _refresh_after_change(self, folder):
+        """檔案異動後更新畫面：搜尋模式下留在搜尋結果，否則顯示異動的資料夾。"""
+        def on_result(in_search):
+            if in_search:
+                self.refresh_func()
+            else:
+                self.reload_func(folder)
+        self.view.page().runJavaScript("!!(window.isSearchMode && window.isSearchMode())", on_result)
+
+    def __init__(self, reload_func, view, refresh_func=None):
         super().__init__()
         self.reload_func = reload_func
+        self.refresh_func = refresh_func or (lambda: None)  # 不切換目錄，只更新側欄與搜尋結果
         self.view = view
         self.view.page().loadFinished.connect(self._on_load_finished)
         self._pending_hints = []
@@ -424,7 +459,6 @@ class Bridge(QObject):
 
     @pyqtSlot(str, result=str)
     def searchImages(self, keyword):
-        from PyQt6.QtCore import QUrl
         from util.media import IMG_ROOT, is_animated_image
 
         q = (keyword or '').strip().lower()
@@ -437,13 +471,6 @@ class Bridge(QObject):
         images = []
         truncated = False
         base_root = os.path.abspath(IMG_ROOT)
-
-        def _file_url(fpath):
-            try:
-                mtime = int(os.path.getmtime(fpath) * 1000)
-            except OSError:
-                mtime = 0
-            return f'{QUrl.fromLocalFile(fpath).toString()}?v={mtime}'
 
         for dirpath, dirnames, filenames in os.walk(base_root):
             dirnames.sort()

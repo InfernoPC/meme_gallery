@@ -1,4 +1,6 @@
 """圖片媒體工具：沙盒路徑檢查、APNG 偵測、APNG/GIF 轉暫存 GIF 與清理。"""
+from __future__ import annotations  # 讓 `str | None` 註記相容 Python 3.8／3.9
+
 import os
 import struct
 import tempfile

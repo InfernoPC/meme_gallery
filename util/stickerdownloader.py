@@ -1,4 +1,6 @@
 # stickerdownloader.py
+from __future__ import annotations  # 讓 `str | None` 註記相容 Python 3.8／3.9
+
 try:
     from PyQt6.QtCore import QObject, pyqtSignal
 except ImportError:  # 允許在無 PyQt6 的純邏輯單元測試環境匯入 helper
@@ -92,8 +94,12 @@ def ollama_status(model: str = DEFAULT_OLLAMA_MODEL, base_url: str = OLLAMA_BASE
 
     models = [m.get("name", "") for m in (data.get("models") or []) if isinstance(m, dict)]
     target = (model or DEFAULT_OLLAMA_MODEL).strip()
-    if any(m == target or m.split(":")[0] == target or m == f"{target}:latest" for m in models):
+    # Ollama 會把沒寫 tag 的名稱視為 :latest，同系列的其他 tag 不能算就緒
+    if target in models or f"{target}:latest" in models:
         return True, ""
+    similar = [m for m in models if m.split(":")[0] == target]
+    if similar:
+        return False, f"找不到模型 {target}，請填完整名稱，例如 {similar[0]}"
     return False, f"找不到模型 {target}"
 
 
@@ -122,6 +128,7 @@ def ocr_chinese(image_path: str, model: str = DEFAULT_OLLAMA_MODEL, base_url: st
 class StickerDownloader(QObject):
     progress = pyqtSignal(str, str, int)   # (msg, type, timeout)
     finished = pyqtSignal(str)             # emit 存放資料夾路徑
+    renamed = pyqtSignal(str, str)         # AI 命名改檔名後觸發 (舊路徑, 新路徑)，供 UI 就地更新
     done = pyqtSignal()                    # 無論成功、中斷、失敗都觸發，供 UI 恢復按鈕狀態
 
     def __init__(self, url, target_folder, use_ollama=False, ollama_model=DEFAULT_OLLAMA_MODEL):
@@ -188,9 +195,10 @@ class StickerDownloader(QObject):
                     try:
                         os.rename(src_path, dst_path)
                         used_names.add(key)
-                        return True
                     except OSError:
                         return False
+                self.renamed.emit(src_path, dst_path)
+                return True
 
             executor = ThreadPoolExecutor(max_workers=2) if ocr_active else None
             try:
@@ -246,8 +254,6 @@ class StickerDownloader(QObject):
                                 'info',
                                 0,
                             )
-                    if renamed > 0:
-                        self.finished.emit(save_dir)
                     if self._cancelled:
                         self.progress.emit(
                             f'[Line 貼圖] 已中斷 AI 命名（已下載 {downloaded} 張，已命名 {renamed} 張）',
